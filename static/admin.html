@@ -6,15 +6,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>EDU Assist — Admin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&family=Clash+Display:wght@500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
     rel="stylesheet" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script>
     (function() {
-      const theme = localStorage.getItem('theme') || 'dark';
-      if (theme === 'light') {
-        document.documentElement.classList.add('light-theme');
+      const saved = localStorage.getItem('eduassist_theme') || 'light';
+      if (saved === 'dark') {
+        document.documentElement.classList.add('dark-theme');
       }
     })();
   </script>
@@ -28,53 +29,108 @@
       padding: 0
     }
 
-    /* ───── Design Tokens ───── */
+    /* ───── Design Tokens — Warm Heritage Academic (Light Default) ───── */
     :root {
-      /* Surfaces */
-      --s0: #05060a;
-      --s1: #0b0d14;
-      --s2: #10121c;
-      --s3: #161924;
-      --s4: #1d202e;
-      --s5: #242838;
+      color-scheme: light;
+
+      /* 60% Main Canvas + Surfaces */
+      --s0: #F1E4DC;
+      --s1: #1D4A35; /* 30% Structural Anchor Sidebar */
+      --s2: #FAF4F0;
+      --s3: #E7D6CB;
+      --s4: #DCC5B7;
+      --s5: #CEB3A3;
+
+      /* Sidebar Anchor Ink */
+      --sb-text: #F1E4DC;
+      --sb-muted: rgba(241, 228, 220, 0.72);
+      --sb-hover: #245B41;
+      --sb-border: rgba(241, 228, 220, 0.14);
 
       /* Borders */
-      --b1: rgba(255, 255, 255, 0.05);
-      --b2: rgba(255, 255, 255, 0.09);
-      --b3: rgba(255, 255, 255, 0.14);
+      --b1: rgba(29, 74, 53, 0.12);
+      --b2: rgba(29, 74, 53, 0.20);
+      --b3: rgba(29, 74, 53, 0.30);
 
-      /* Accent — electric indigo */
-      --a: #6366f1;
-      --a2: #4f52d4;
-      --a3: #818cf8;
-      --ag: rgba(99, 102, 241, 0.12);
-      --ab: rgba(99, 102, 241, 0.22);
+      /* 10% Loud Accent — Swiss Vermilion */
+      --a: #F2462E;
+      --a2: #D93821;
+      --a3: #F2462E;
+      --ag: rgba(242, 70, 46, 0.10);
+      --ab: rgba(242, 70, 46, 0.28);
 
       /* Semantic */
-      --emerald: #10b981;
-      --emeraldG: rgba(16, 185, 129, 0.1);
-      --amber: #f59e0b;
-      --amberG: rgba(245, 158, 11, 0.1);
-      --rose: #f43f5e;
-      --roseG: rgba(244, 63, 94, 0.1);
-      --sky: #38bdf8;
-      --skyG: rgba(56, 189, 248, 0.1);
-      --violet: #a78bfa;
-      --violetG: rgba(167, 139, 250, 0.1);
+      --emerald: #1D4A35;
+      --emeraldG: rgba(29, 74, 53, 0.10);
+      --amber: #A65E00;
+      --amberG: rgba(166, 94, 0, 0.11);
+      --rose: #C8281D;
+      --roseG: rgba(200, 40, 29, 0.10);
+      --sky: #1D4E89;
+      --skyG: rgba(29, 78, 137, 0.10);
+      --violet: #2A6348;
+      --violetG: rgba(42, 99, 72, 0.11);
 
       /* Text */
-      --t1: #f1f2f6;
-      --t2: #8b8fa8;
-      --t3: #555878;
+      --t1: #162920;
+      --t2: #43594D;
+      --t3: #6C8075;
 
       /* Type */
-      --display: 'Space Grotesk', sans-serif;
-      --mono: 'DM Mono', monospace;
+      --serif: 'Fraunces', Georgia, 'Times New Roman', serif;
+      --display: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
 
       /* Geometry */
-      --r: 10px;
-      --rl: 16px;
-      --rx: 22px;
+      --r: 8px;
+      --rl: 12px;
+      --rx: 16px;
+    }
+
+    /* ───── Seamless Dark Theme Twin ───── */
+    html.dark-theme {
+      color-scheme: dark;
+
+      /* 60% Main Canvas + Surfaces */
+      --s0: #0E1A14;
+      --s1: #172B21; /* 30% Elevated Forest Pine Sidebar */
+      --s2: #14241C;
+      --s3: #1B3025;
+      --s4: #243F31;
+      --s5: #2D4D3D;
+
+      --sb-text: #F1E4DC;
+      --sb-muted: rgba(241, 228, 220, 0.68);
+      --sb-hover: #203A2D;
+      --sb-border: rgba(241, 228, 220, 0.11);
+
+      --b1: rgba(241, 228, 220, 0.09);
+      --b2: rgba(241, 228, 220, 0.16);
+      --b3: rgba(241, 228, 220, 0.24);
+
+      /* 10% Loud Accent — Lifted Vermilion */
+      --a: #F25A40;
+      --a2: #D9462D;
+      --a3: #FF7862;
+      --ag: rgba(242, 90, 64, 0.14);
+      --ab: rgba(242, 90, 64, 0.34);
+
+      /* Semantic */
+      --emerald: #5AD194;
+      --emeraldG: rgba(90, 209, 148, 0.12);
+      --amber: #F2B84B;
+      --amberG: rgba(242, 184, 75, 0.12);
+      --rose: #FF7B6B;
+      --roseG: rgba(255, 123, 107, 0.14);
+      --sky: #7AB8F5;
+      --skyG: rgba(122, 184, 245, 0.12);
+      --violet: #6ED4A0;
+      --violetG: rgba(110, 212, 160, 0.12);
+
+      /* Text */
+      --t1: #F1E4DC;
+      --t2: #B6C6BC;
+      --t3: #7E9487;
     }
 
     html {
@@ -89,12 +145,49 @@
       line-height: 1.6;
       min-height: 100vh;
       overflow-x: hidden;
+      transition: background-color 0.22s ease, color 0.22s ease;
+    }
+
+    h1, .brand-text, .chart-title {
+      font-family: var(--serif);
+    }
+
+    .stat-card-glow {
+      display: none !important;
+    }
+
+    /* ───── Theme Toggle Button ───── */
+    .theme-toggle-btn {
+      background: var(--s2);
+      border: 1px solid var(--b2);
+      border-radius: var(--r);
+      width: 34px;
+      height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: var(--t1);
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .theme-toggle-btn:hover {
+      background: var(--s3);
+      border-color: var(--a);
+    }
+    .theme-toggle-btn svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
 
     /* ───── Scrollbar ───── */
     ::-webkit-scrollbar {
-      width: 3px;
-      height: 3px
+      width: 5px;
+      height: 5px
     }
 
     ::-webkit-scrollbar-track {
@@ -102,81 +195,72 @@
     }
 
     ::-webkit-scrollbar-thumb {
-      background: var(--s5);
-      border-radius: 2px
+      background: var(--b2);
+      border-radius: 3px
     }
 
-    /* ───── Noise texture overlay ───── */
-    body::before {
-      content: '';
-      position: fixed;
-      inset: 0;
-      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
-      pointer-events: none;
-      z-index: 9999;
-      opacity: 0.5;
-    }
-
-    /* ───── Sidebar ───── */
+    /* ───── Sidebar (30% Forest Green Anchor) ───── */
     .sidebar {
       position: fixed;
       top: 0;
       left: 0;
       bottom: 0;
-      width: 220px;
+      width: 232px;
       background: var(--s1);
-      border-right: 1px solid var(--b1);
+      color: var(--sb-text);
+      border-right: 1px solid var(--sb-border);
       display: flex;
       flex-direction: column;
       z-index: 100;
     }
 
     .sidebar-brand {
-      padding: 24px 20px 20px;
-      border-bottom: 1px solid var(--b1);
+      padding: 22px 20px 18px;
+      border-bottom: 1px solid var(--sb-border);
       display: flex;
       align-items: center;
       gap: 12px;
     }
 
     .brand-mark {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, var(--a), var(--a3));
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--a);
+      color: #FFFFFF;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 18px;
       flex-shrink: 0;
-      box-shadow: 0 0 20px rgba(99, 102, 241, 0.35);
     }
 
     .brand-text {
-      font-size: 15px;
+      font-size: 17px;
       font-weight: 700;
       letter-spacing: -0.02em;
+      color: var(--sb-text);
     }
 
     .brand-text em {
-      color: var(--a3);
+      color: var(--a);
       font-style: normal
     }
 
     .brand-version {
       font-family: var(--mono);
       font-size: 10px;
-      color: var(--t3);
+      color: var(--sb-muted);
       margin-top: 1px;
     }
 
     .nav-section {
-      padding: 18px 12px 6px;
+      padding: 18px 14px 6px;
+      font-family: var(--mono);
       font-size: 10px;
-      font-weight: 600;
-      color: var(--t3);
+      font-weight: 500;
+      color: var(--sb-muted);
       text-transform: uppercase;
-      letter-spacing: 0.1em;
+      letter-spacing: 0.08em;
     }
 
     .nav-link {
@@ -184,62 +268,61 @@
       align-items: center;
       gap: 10px;
       padding: 8px 10px;
-      margin: 1px 8px;
+      margin: 1px 10px;
       border-radius: var(--r);
       cursor: pointer;
       font-size: 13px;
       font-weight: 500;
-      color: var(--t2);
+      color: var(--sb-muted);
       border: 1px solid transparent;
-      transition: all 0.15s;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
       user-select: none;
     }
 
     .nav-link:hover {
-      background: var(--s3);
-      color: var(--t1)
+      background: var(--sb-hover);
+      color: var(--sb-text)
     }
 
     .nav-link.active {
-      background: var(--ag);
-      color: var(--a3);
-      border-color: var(--ab);
+      background: rgba(241, 228, 220, 0.13);
+      color: var(--sb-text);
+      border-color: var(--sb-border);
     }
 
     .nav-icon {
       width: 18px;
       text-align: center;
-      font-size: 15px
+      font-size: 14px
     }
 
     .nav-badge {
       margin-left: auto;
       font-family: var(--mono);
       font-size: 10px;
-      background: var(--s5);
-      color: var(--t2);
-      padding: 1px 6px;
+      background: rgba(241, 228, 220, 0.14);
+      color: var(--sb-text);
+      padding: 1px 7px;
       border-radius: 99px;
     }
 
     .nav-badge.alert {
-      background: var(--roseG);
-      color: var(--rose)
+      background: var(--a);
+      color: #FFFFFF
     }
 
     .sidebar-foot {
       margin-top: auto;
-      padding: 14px 16px;
-      border-top: 1px solid var(--b1);
+      padding: 14px 18px;
+      border-top: 1px solid var(--sb-border);
+      color: var(--sb-muted);
     }
 
     .live-dot {
-      width: 6px;
-      height: 6px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
-      background: var(--emerald);
-      box-shadow: 0 0 8px var(--emerald);
-      animation: blink 2s infinite;
+      background: #5AD194;
       flex-shrink: 0;
     }
 
@@ -265,7 +348,7 @@
 
     /* ───── Main ───── */
     .main {
-      margin-left: 220px;
+      margin-left: 232px;
       padding: 28px 32px;
       min-height: 100vh
     }
@@ -873,9 +956,96 @@
     }
 
     @keyframes lin {
-      to {
-        opacity: 1
-      }
+      to { opacity: 1 }
+    }
+
+    /* ───── Logs Loading Bar ───── */
+    .logs-loading-bar {
+      height: 3px;
+      background: var(--s4);
+      border-radius: 0;
+      overflow: hidden;
+      display: none;
+    }
+    .logs-loading-bar.show { display: block; }
+    .logs-loading-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--a), var(--a3), var(--a));
+      background-size: 200% 100%;
+      animation: logsSlide 1.4s linear infinite;
+      width: 100%;
+    }
+    @keyframes logsSlide {
+      0%   { background-position: 200% center; }
+      100% { background-position: -200% center; }
+    }
+    .logs-loading-fill.done {
+      animation: none;
+      background: var(--emerald);
+      width: 100%;
+      transition: background 0.3s;
+    }
+
+    /* ───── Reindex Progress Bar ───── */
+    .reindex-progress-wrap {
+      display: none;
+      margin-top: 14px;
+    }
+    .reindex-progress-wrap.show { display: block; }
+
+    .rpb-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .rpb-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--t2);
+      font-family: var(--mono);
+    }
+    .rpb-pct {
+      font-size: 12px;
+      font-family: var(--mono);
+      color: var(--a3);
+      font-weight: 600;
+    }
+    .rpb-track {
+      height: 6px;
+      background: var(--s4);
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid var(--b1);
+    }
+    .rpb-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--a), var(--a3));
+      transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      width: 0%;
+      box-shadow: 0 0 8px rgba(99,102,241,0.5);
+    }
+    .rpb-fill.done  { background: linear-gradient(90deg, var(--emerald), #34d399); box-shadow: 0 0 8px rgba(16,185,129,0.5); }
+    .rpb-fill.error { background: linear-gradient(90deg, var(--rose), #fb7185);    box-shadow: 0 0 8px rgba(244,63,94,0.5); }
+
+    .rpb-stats {
+      display: flex;
+      gap: 14px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    .rpb-stat {
+      font-size: 11px;
+      color: var(--t3);
+      font-family: var(--mono);
+    }
+    .rpb-stat span { color: var(--t1); font-weight: 600; }
+
+    .btn-reindex-running {
+      opacity: 0.55;
+      cursor: not-allowed !important;
+      pointer-events: none;
     }
 
     /* ───── FAQ ───── */
@@ -1456,10 +1626,15 @@
   <!-- Sidebar -->
   <nav class="sidebar">
     <div class="sidebar-brand">
-      <div class="brand-mark">🎓</div>
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+          <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+        </svg>
+      </div>
       <div>
         <div class="brand-text">EDU<em>Assist</em></div>
-        <div class="brand-version">v6.0.0 · KIET</div>
+        <div class="brand-version">v8.0.0 · KIET</div>
       </div>
     </div>
 
@@ -1515,10 +1690,11 @@
         <p>KIET University · EDU Assist Intelligence Dashboard</p>
       </div>
       <div class="header-right">
-        <button class="btn btn-glass btn-sm" onclick="refreshAll()">⟳ Refresh</button>
-        <a href="/chat" class="btn btn-solid btn-sm">↗ Live Chat</a>
+        <button class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()" aria-label="Toggle Theme"></button>
+        <button class="btn btn-glass btn-sm" onclick="refreshAll()">Refresh</button>
+        <a href="/chat" class="btn btn-solid btn-sm">Live Chat</a>
         <button class="btn btn-danger btn-sm" onclick="handleLogout()" id="logoutBtn"
-          style="display:flex;align-items:center;gap:6px">⏻ Logout</button>
+          style="display:flex;align-items:center;gap:6px">Logout</button>
       </div>
     </div>
 
@@ -1697,37 +1873,70 @@
 
     <!-- ═════════════ REINDEXING ═════════════ -->
     <div class="page" id="page-reindex">
-      <div class="reindex-card">
+
+      <!-- Full Reindex -->
+      <div class="reindex-card" id="rc-full">
         <div class="reindex-head">
           <div class="reindex-body">
             <h3>↺ Full Reindex</h3>
-            <p>Re-embed and re-chunk all documents. Use when embedding model changes or you need a clean rebuild.</p>
+            <p>Re-embed and re-chunk all documents. Clears the existing FAISS index and rebuilds from scratch.</p>
           </div>
-          <button class="btn btn-solid" onclick="doReindex('full')">Start Full Reindex</button>
+          <button class="btn btn-solid" id="btn-full" onclick="doReindex('full')">Start Full Reindex</button>
         </div>
+        <!-- Progress bar -->
+        <div class="reindex-progress-wrap" id="prog-full">
+          <div class="rpb-header">
+            <div class="rpb-label" id="prog-full-label">Indexing…</div>
+            <div class="rpb-pct"  id="prog-full-pct">0%</div>
+          </div>
+          <div class="rpb-track"><div class="rpb-fill" id="prog-full-fill"></div></div>
+          <div class="rpb-stats" id="prog-full-stats"></div>
+        </div>
+        <!-- Live log -->
         <div class="log-box" id="log-full"></div>
       </div>
-      <div class="reindex-card">
+
+      <!-- Incremental Reindex -->
+      <div class="reindex-card" id="rc-incremental">
         <div class="reindex-head">
           <div class="reindex-body">
             <h3>⚡ Incremental Reindex</h3>
             <p>Only reindex new or modified files since the last run. Much faster — recommended for routine updates.</p>
           </div>
-          <button class="btn btn-success" onclick="doReindex('incremental')">Start Incremental</button>
+          <button class="btn btn-success" id="btn-incremental" onclick="doReindex('incremental')">Start Incremental</button>
+        </div>
+        <div class="reindex-progress-wrap" id="prog-incremental">
+          <div class="rpb-header">
+            <div class="rpb-label" id="prog-incremental-label">Indexing…</div>
+            <div class="rpb-pct"  id="prog-incremental-pct">0%</div>
+          </div>
+          <div class="rpb-track"><div class="rpb-fill" id="prog-incremental-fill"></div></div>
+          <div class="rpb-stats" id="prog-incremental-stats"></div>
         </div>
         <div class="log-box" id="log-incremental"></div>
       </div>
-      <div class="reindex-card">
+
+      <!-- Web Rescrape -->
+      <div class="reindex-card" id="rc-web">
         <div class="reindex-head">
           <div class="reindex-body">
             <h3>🌐 Rescrape URLs</h3>
             <p>Re-crawl all URLs and re-embed updated web content into the vector store.</p>
           </div>
-          <button class="btn btn-ghost" onclick="doReindex('web')">Rescrape Web</button>
+          <button class="btn btn-glass" id="btn-web" onclick="doReindex('web')">Rescrape Web</button>
+        </div>
+        <div class="reindex-progress-wrap" id="prog-web">
+          <div class="rpb-header">
+            <div class="rpb-label" id="prog-web-label">Indexing…</div>
+            <div class="rpb-pct"  id="prog-web-pct">0%</div>
+          </div>
+          <div class="rpb-track"><div class="rpb-fill" id="prog-web-fill"></div></div>
+          <div class="rpb-stats" id="prog-web-stats"></div>
         </div>
         <div class="log-box" id="log-web"></div>
       </div>
 
+      <!-- Reindex History -->
       <div class="chart-card">
         <div class="chart-title" style="margin-bottom:14px">📋 Reindex History</div>
         <table>
@@ -1735,7 +1944,7 @@
             <tr>
               <th>Date & Time</th>
               <th>Type</th>
-              <th>Files</th>
+              <th>Chunks</th>
               <th>Duration</th>
               <th>Status</th>
             </tr>
@@ -1825,6 +2034,7 @@
     <!-- ═════════════ QUERY LOGS ═════════════ -->
     <div class="page" id="page-queries">
       <div class="tbl-wrap">
+        <div class="logs-loading-bar" id="logsLoadingBar"><div class="logs-loading-fill" id="logsLoadingFill"></div></div>
         <div class="tbl-toolbar">
           <div class="search-wrap" style="flex:1">
             <input class="search-box" placeholder="Filter logs…" oninput="filterLogs(this.value)" />
@@ -2210,9 +2420,7 @@
     // ══════════════════════════════════════════════════════════
     // API + State
     // ══════════════════════════════════════════════════════════
-    // ── Admin API key — matches ADMIN_API_KEY in your .env ────
-    const ADMIN_KEY = window.__ADMIN_KEY__ || '8f4b23d9a1e7c560b492618d3f82a19e';
-    const HEADERS = { 'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_KEY };
+    const HEADERS = { 'Content-Type': 'application/json' };
     const API_STATS = '/api/admin/stats';
     // back-compat alias
     const API = API_STATS;
@@ -2221,7 +2429,7 @@
 
     async function fetchStats() {
       try {
-        const r = await fetch(API_STATS, { headers: HEADERS });
+        const r = await fetch(API_STATS, { headers: HEADERS, credentials: 'include' });
         if (!r.ok) throw new Error(r.status);
         apiStats = await r.json();
         return true;
@@ -2544,7 +2752,7 @@
 
     async function fetchVectorDB() {
       try {
-        const r = await fetch('/api/admin/vectordb', { headers: HEADERS });
+        const r = await fetch('/api/admin/vectordb', { headers: HEADERS, credentials: 'include' });
         if (!r.ok) throw new Error(r.status);
         const d = await r.json();
         allFiles = (d.files || []).map((f, i) => ({ id: i + 1, ...f }));
@@ -2600,7 +2808,7 @@
     function reindexFile(id) {
       toast('Triggering incremental reindex…');
       fetch('/api/admin/reindex', {
-        method: 'POST', headers: HEADERS,
+        method: 'POST', headers: HEADERS, credentials: 'include',
         body: JSON.stringify({ type: 'incremental' })
       }).then(() => setTimeout(() => fetchVectorDB().then(() => toast('Reindex complete ✓')), 3000))
         .catch(() => toast('Reindex failed', 'err'));
@@ -2633,29 +2841,15 @@
       { dt: '2026-03-10 09:30', type: 'Web Scrape', files: 41, dur: '2m 05s', ok: true },
       { dt: '2026-03-07 14:20', type: 'Incremental', files: 3, dur: '55s', ok: false },
     ];
-    function doReindex(type) {
-      const el = document.getElementById('log-' + type);
-      el.innerHTML = ''; el.classList.add('show');
-      RL[type].forEach((line, i) => {
-        setTimeout(() => {
-          const ts = new Date().toLocaleTimeString();
-          const d = document.createElement('div');
-          d.className = 'log-line';
-          d.innerHTML = `<span class="log-ts">[${ts}]</span>${line}`;
-          el.appendChild(d); el.scrollTop = el.scrollHeight;
-        }, i * 380);
-      });
-      setTimeout(() => {
-        rHistory.unshift({ dt: new Date().toLocaleString(), type: type === 'full' ? 'Full' : type === 'incremental' ? 'Incremental' : 'Web Scrape', files: type === 'web' ? 41 : type === 'full' ? 8 : 2, dur: type === 'full' ? '6m 12s' : type === 'incremental' ? '43s' : '2m 05s', ok: true });
-        renderRHistory(); toast('Reindexing complete ✓');
-      }, RL[type].length * 380 + 500);
-    }
+    // doReindex — real implementation below in the wired section
     function renderRHistory() {
-      document.getElementById('reindexHist').innerHTML = rHistory.map(r => `
+      document.getElementById('reindexHist').innerHTML = !rHistory.length
+        ? `<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--t3)">No reindex runs yet</td></tr>`
+        : rHistory.map(r => `
     <tr>
       <td style="font-family:var(--mono);font-size:12px;color:var(--t3)">${r.dt}</td>
       <td><span class="badge ${r.type === 'Full' ? 'badge-violet' : r.type === 'Incremental' ? 'badge-indigo' : 'badge-sky'}">${r.type}</span></td>
-      <td style="font-family:var(--mono)">${r.files}</td>
+      <td style="font-family:var(--mono)">${(r.chunks !== undefined ? r.chunks.toLocaleString() : r.files) || '—'}</td>
       <td style="font-family:var(--mono)">${r.dur}</td>
       <td><span class="badge ${r.ok ? 'badge-green' : 'badge-rose'}">${r.ok ? '✓ Success' : '✗ Failed'}</span></td>
     </tr>
@@ -2670,7 +2864,7 @@
 
     async function fetchFaqs() {
       try {
-        const r = await fetch('/api/admin/faqs', { headers: HEADERS });
+        const r = await fetch('/api/admin/faqs', { headers: HEADERS, credentials: 'include' });
         if (!r.ok) throw new Error(r.status);
         const data = await r.json();
         // API returns {id, question, answer, category} — normalise to {id, q, a, cat}
@@ -2758,7 +2952,7 @@
       if (_editingFaqId) {
         // Edit: delete old + create new (no PATCH endpoint needed)
         try {
-          await fetch(`/api/admin/faqs/${_editingFaqId}`, { method: 'DELETE', headers: HEADERS });
+          await fetch(`/api/admin/faqs/${_editingFaqId}`, { method: 'DELETE', headers: HEADERS, credentials: 'include' });
         } catch (e) { /* best-effort */ }
       }
 
@@ -2766,6 +2960,7 @@
         const r = await fetch('/api/admin/faqs', {
           method: 'POST',
           headers: HEADERS,
+          credentials: 'include',
           body: JSON.stringify({ question: q, answer: a, category: cat }),
         });
         if (!r.ok) {
@@ -2784,7 +2979,7 @@
 
     async function rmFaq(id) {
       try {
-        const r = await fetch(`/api/admin/faqs/${id}`, { method: 'DELETE', headers: HEADERS });
+        const r = await fetch(`/api/admin/faqs/${id}`, { method: 'DELETE', headers: HEADERS, credentials: 'include' });
         if (!r.ok) { toast('Delete failed', 'err'); return; }
         allFaqs = allFaqs.filter(f => f.id !== id);
         renderFaqs(allFaqs);
@@ -2801,9 +2996,15 @@
     const confBadge = { high: 'badge-green', medium: 'badge-indigo', low: 'badge-amber', fallback: 'badge-rose' };
 
     async function fetchLogs(sourceFilter = '') {
+      // Show indeterminate loading bar while waiting for the API
+      const bar  = document.getElementById('logsLoadingBar');
+      const fill = document.getElementById('logsLoadingFill');
+      if (bar)  { bar.classList.add('show');  }
+      if (fill) { fill.classList.remove('done'); }
+
       try {
         const qs = sourceFilter ? `?source=${encodeURIComponent(sourceFilter)}` : '';
-        const r = await fetch(`/api/admin/logs${qs}`, { headers: HEADERS });
+        const r = await fetch(`/api/admin/logs${qs}`, { headers: HEADERS, credentials: 'include' });
         if (!r.ok) throw new Error(r.status);
         const data = await r.json();
         // Normalise field names from logger.py schema
@@ -2815,9 +3016,13 @@
           ms: l.response_time_ms || 0,
         }));
         renderLogs(allLogs);
+        // Flash bar green then hide
+        if (fill) fill.classList.add('done');
+        setTimeout(() => { if (bar) bar.classList.remove('show'); }, 600);
       } catch (e) {
         console.warn('Logs API unavailable:', e.message);
         renderLogs(allLogs);
+        if (bar) bar.classList.remove('show');
       }
     }
 
@@ -2957,7 +3162,7 @@
 
     async function fetchUrls() {
       try {
-        const r = await fetch('/api/admin/urls', { headers: HEADERS });
+        const r = await fetch('/api/admin/urls', { headers: HEADERS, credentials: 'include' });
         if (!r.ok) throw new Error(r.status);
         const data = await r.json();
         allUrls = data.map((u, i) => ({
@@ -3036,7 +3241,7 @@
       if (!v.startsWith('http')) { toast('Enter a valid URL starting with https://', 'err'); return; }
       try {
         const r = await fetch('/api/admin/urls', {
-          method: 'POST', headers: HEADERS,
+          method: 'POST', headers: HEADERS, credentials: 'include',
           body: JSON.stringify({ url: v }),
         });
         if (!r.ok) {
@@ -3052,7 +3257,7 @@
     async function delUrl(url) {
       try {
         const r = await fetch('/api/admin/urls', {
-          method: 'DELETE', headers: HEADERS,
+          method: 'DELETE', headers: HEADERS, credentials: 'include',
           body: JSON.stringify({ url }),
         });
         if (!r.ok) { toast('Delete failed', 'err'); return; }
@@ -3067,7 +3272,7 @@
       for (const url of selected) {
         try {
           await fetch('/api/admin/urls', {
-            method: 'DELETE', headers: HEADERS,
+            method: 'DELETE', headers: HEADERS, credentials: 'include',
             body: JSON.stringify({ url }),
           });
         } catch (e) { /* best-effort */ }
@@ -3087,7 +3292,7 @@
         for (const url of lines) {
           try {
             const r = await fetch('/api/admin/urls', {
-              method: 'POST', headers: HEADERS,
+              method: 'POST', headers: HEADERS, credentials: 'include',
               body: JSON.stringify({ url }),
             });
             if (r.ok) added++;
@@ -3101,66 +3306,171 @@
     }
 
     // ══════════════════════════════════════════════════════════
-    // Reindex  — wire doReindex to POST /api/admin/reindex
     // ══════════════════════════════════════════════════════════
-    async function doReindex(type) {
-      const logEl = document.getElementById('log-' + type);
-      logEl.innerHTML = '';
-      logEl.classList.add('show');
+    // Reindex — real SSE progress streaming
+    // ══════════════════════════════════════════════════════════
 
-      // Show animated log lines locally while backend runs
-      const RL_LOCAL = {
-        full: ['Connecting to FAISS vector store…', 'Loading embedding model: intfloat/e5-base-v2', 'Clearing existing index…', 'Scanning document folder…', 'Embedding all chunks…', 'Writing FAISS index to disk…'],
-        incremental: ['Scanning for modified files…', 'Checking index state file…', 'Processing changed files…', 'Embedding new chunks…', 'Merging into existing FAISS index…'],
-        web: ['Loading URL list from config/urls.txt…', `Found ${allUrls.length || 41} URLs to crawl`, 'Crawling KIET subdomains…', 'Extracting page content…', 'Embedding web content…'],
-      };
+    let _activeReindexType = null;   // track which card is currently running
 
-      (RL_LOCAL[type] || []).forEach((line, i) => {
-        setTimeout(() => {
-          const ts = new Date().toLocaleTimeString();
-          const d = document.createElement('div');
-          d.className = 'log-line';
-          d.innerHTML = `<span class="log-ts">[${ts}]</span>${line}`;
-          logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight;
-        }, i * 380);
+    function _setReindexRunning(type, running) {
+      // Disable / re-enable all three buttons while a job is in progress
+      ['full', 'incremental', 'web'].forEach(t => {
+        const btn = document.getElementById('btn-' + t);
+        if (!btn) return;
+        if (running) {
+          btn.classList.add('btn-reindex-running');
+        } else {
+          btn.classList.remove('btn-reindex-running');
+        }
       });
+      _activeReindexType = running ? type : null;
+    }
 
-      // Fire the real API call
-      const apiType = type === 'web' ? 'incremental' : type;  // web rescrape triggers incremental
+    function _updateProgress(type, pct, label) {
+      const fill  = document.getElementById('prog-' + type + '-fill');
+      const pctEl = document.getElementById('prog-' + type + '-pct');
+      const lblEl = document.getElementById('prog-' + type + '-label');
+      if (fill)  fill.style.width = pct + '%';
+      if (pctEl) pctEl.textContent = pct + '%';
+      if (lblEl && label) lblEl.textContent = label;
+    }
+
+    function _appendLog(type, msg) {
+      const logEl = document.getElementById('log-' + type);
+      if (!logEl) return;
+      logEl.classList.add('show');
+      const ts = new Date().toLocaleTimeString();
+      const d = document.createElement('div');
+      d.className = 'log-line';
+      d.innerHTML = `<span class="log-ts">[${ts}]</span>${escHtml(msg)}`;
+      logEl.appendChild(d);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    async function doReindex(type) {
+      if (_activeReindexType) {
+        toast(`Reindex already running (${_activeReindexType}) — please wait`, 'err');
+        return;
+      }
+
+      // Reset UI
+      const logEl  = document.getElementById('log-' + type);
+      const prog   = document.getElementById('prog-' + type);
+      const fill   = document.getElementById('prog-' + type + '-fill');
+      const stats  = document.getElementById('prog-' + type + '-stats');
+
+      if (logEl)  { logEl.innerHTML = ''; logEl.classList.add('show'); }
+      if (prog)   { prog.classList.add('show'); }
+      if (fill)   { fill.className = 'rpb-fill'; fill.style.width = '0%'; }
+      if (stats)  { stats.innerHTML = ''; }
+      _updateProgress(type, 0, 'Starting…');
+      _setReindexRunning(type, true);
+
+      // Fire the POST to kick off the background thread
+      const apiType = type === 'web' ? 'incremental' : type;
       try {
         const r = await fetch('/api/admin/reindex', {
-          method: 'POST', headers: HEADERS,
+          method: 'POST', headers: HEADERS, credentials: 'include',
           body: JSON.stringify({ type: apiType }),
         });
-        const dur = type === 'full' ? '~6m' : type === 'incremental' ? '~45s' : '~2m';
-        const delay = (RL_LOCAL[type] || []).length * 380 + 500;
-        setTimeout(() => {
-          const ts = new Date().toLocaleTimeString();
-          const d = document.createElement('div');
-          d.className = 'log-line';
-          d.innerHTML = `<span class="log-ts">[${ts}]</span>✅ Reindex triggered — running in background (${dur})`;
-          logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight;
-
-          rHistory.unshift({
-            dt: new Date().toLocaleString(),
-            type: type === 'full' ? 'Full' : type === 'incremental' ? 'Incremental' : 'Web Scrape',
-            files: type === 'web' ? allUrls.length : '—',
-            dur, ok: true,
-          });
-          renderRHistory();
-          toast('Reindex started in background ✓');
-        }, delay);
+        const d = await r.json();
+        if (d.status === 'already_running') {
+          toast(`A reindex is already running (${d.type}) — please wait`, 'err');
+          _setReindexRunning(type, false);
+          return;
+        }
       } catch (e) {
-        toast('Reindex request failed — check server logs', 'err');
+        toast('Failed to start reindex — check server logs', 'err');
+        _setReindexRunning(type, false);
+        return;
+      }
+
+      _appendLog(type, `🚀 Reindex started (${type})`);
+
+      // Open the SSE status stream
+      const t0 = Date.now();
+      let evtSource;
+      try {
+        // Fetch-based SSE so we can send auth headers
+        const resp = await fetch('/api/admin/reindex/status', { headers: HEADERS, credentials: 'include' });
+        if (!resp.ok) throw new Error('Status stream failed: ' + resp.status);
+
+        const reader  = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let   buffer  = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split('\n\n');
+          buffer = parts.pop();
+
+          for (const part of parts) {
+            if (!part.trim() || part.startsWith(':')) continue;   // keepalive
+            const lines    = part.split('\n');
+            const evtLine  = lines.find(l => l.startsWith('event:'));
+            const dataLine = lines.find(l => l.startsWith('data:'));
+            if (!evtLine || !dataLine) continue;
+
+            const event = evtLine.slice(6).trim();
+            let   data;
+            try { data = JSON.parse(dataLine.slice(5).trim()); } catch { continue; }
+
+            if (event === 'reindex_log') {
+              _appendLog(type, data.msg);
+              _updateProgress(type, data.pct);
+
+            } else if (event === 'reindex_done') {
+              const elapsed = data.elapsed;
+              const chunks  = data.chunks;
+              const ok      = data.success;
+
+              _updateProgress(type, ok ? 100 : _activeReindexType ? 0 : 50,
+                ok ? '✅ Complete' : '❌ Failed');
+
+              if (fill) fill.classList.add(ok ? 'done' : 'error');
+              if (stats) {
+                stats.innerHTML = [
+                  `<div class="rpb-stat">Chunks indexed: <span>${chunks.toLocaleString()}</span></div>`,
+                  `<div class="rpb-stat">Duration: <span>${elapsed}s</span></div>`,
+                  `<div class="rpb-stat">Status: <span style="color:${ok ? 'var(--emerald)' : 'var(--rose)'}">${ok ? 'Success' : 'Failed'}</span></div>`,
+                ].join('');
+              }
+
+              _appendLog(type, ok
+                ? `✅ Done — ${chunks} chunks indexed in ${elapsed}s`
+                : `❌ Failed after ${elapsed}s`);
+
+              rHistory.unshift({
+                dt:    new Date().toLocaleString(),
+                type:  type === 'full' ? 'Full' : type === 'incremental' ? 'Incremental' : 'Web Scrape',
+                chunks,
+                dur:   elapsed + 's',
+                ok,
+              });
+              renderRHistory();
+              toast(ok ? `Reindex complete — ${chunks} chunks ✓` : 'Reindex failed — check logs', ok ? 'ok' : 'err');
+              _setReindexRunning(type, false);
+              break;
+            }
+          }
+        }
+      } catch (e) {
+        _appendLog(type, `❌ SSE error: ${e.message}`);
+        if (fill) fill.classList.add('error');
+        toast('Connection to status stream lost', 'err');
+        _setReindexRunning(type, false);
       }
     }
 
-    // ══════════════════════════════════════════════════════════
+        // ══════════════════════════════════════════════════════════
     // Settings
     // ══════════════════════════════════════════════════════════
     async function fetchSettings() {
       try {
-        const r = await fetch('/api/admin/settings', { headers: HEADERS });
+        const r = await fetch('/api/admin/settings', { headers: HEADERS, credentials: 'include' });
         if (!r.ok) return;
         const data = await r.json();
         const agents = data.agents || {};
@@ -3183,7 +3493,7 @@
       };
       try {
         const r = await fetch('/api/admin/settings', {
-          method: 'POST', headers: HEADERS, body: JSON.stringify(payload)
+          method: 'POST', headers: HEADERS, credentials: 'include', body: JSON.stringify(payload)
         });
         if (r.ok) {
           toast('Settings saved ✓');
@@ -3243,14 +3553,31 @@
           credentials: 'include',
         });
       } catch (e) { /* best effort */ }
-      sessionStorage.removeItem('admin_token');
       window.location.href = '/admin/login';
     }
 
     // Re-check session every 5 minutes to catch expiry while dashboard is open
     setInterval(checkSession, 5 * 60 * 1000);
 
+    const ICON_MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+    const ICON_SUN  = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+
+    function updateThemeButton() {
+      const btn = document.getElementById('themeToggleBtn');
+      if (!btn) return;
+      const isDark = document.documentElement.classList.contains('dark-theme');
+      btn.innerHTML = isDark ? ICON_SUN : ICON_MOON;
+      btn.title = isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode';
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark-theme');
+      localStorage.setItem('eduassist_theme', isDark ? 'dark' : 'light');
+      updateThemeButton();
+    }
+
     document.addEventListener('DOMContentLoaded', async () => {
+      updateThemeButton();
       // Verify session before loading anything
       await checkSession();
 

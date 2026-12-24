@@ -39,6 +39,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import secrets
 import time
 import uuid
@@ -47,7 +48,7 @@ from collections import defaultdict
 from contextlib import asynccontextmanager
 from functools import partial
 from pathlib import Path
-from typing import AsyncIterator
+from typing import AsyncIterator, Optional
 
 from fastapi import FastAPI, Header, HTTPException, Request, Cookie
 from fastapi.middleware.cors import CORSMiddleware
@@ -62,7 +63,7 @@ from utils.ui_helpers import (
     validate_input,
     get_smart_fallback,
 )
-from admin.logger import query_logger
+from admin.logger import query_logger, ANALYTICS_DB, LOGS_COLLECTION
 from utils.db_sessions import is_rate_limited as db_is_rate_limited
 from utils.db_sessions import create_admin_session as db_create_admin_session
 from utils.db_sessions import is_valid_session as db_is_valid_session
@@ -70,6 +71,54 @@ from utils.db_sessions import logout_session as db_logout_session
 from utils.db_settings import get_cached_settings, update_app_settings, invalidate_settings_cache
 
 _llm_executor = concurrent.futures.ThreadPoolExecutor(max_workers=4)
+
+# ── Reindex progress tracker ─────────────────────────────────
+# Holds live status so the SSE /api/admin/reindex/status endpoint
+# can stream real log lines to the browser instead of fake animations.
+import queue as _queue
+
+class _ReindexState:
+    """Thread-safe state bag for a single reindex run."""
+    def __init__(self):
+        self.running   = False
+        self.finished  = False
+        self.success   = False
+        self.log_queue = _queue.Queue()          # lines emitted by the worker
+        self.progress  = 0                       # 0-100
+        self.total_files  = 0
+        self.done_files   = 0
+        self.total_chunks = 0
+        self.elapsed_s    = 0.0
+        self.reindex_type = ""
+
+    def reset(self, rtype: str):
+        self.running   = True
+        self.finished  = False
+        self.success   = False
+        self.log_queue = _queue.Queue()
+        self.progress  = 0
+        self.total_files  = 0
+        self.done_files   = 0
+        self.total_chunks = 0
+        self.elapsed_s    = 0.0
+        self.reindex_type = rtype
+
+    def emit(self, msg: str, pct: int = -1):
+        """Push a log line (and optional progress %) into the queue."""
+        if pct >= 0:
+            self.progress = min(100, int(pct))
+        self.log_queue.put({"msg": msg, "pct": self.progress})
+
+    def finish(self, success: bool, elapsed: float):
+        self.running    = False
+        self.finished   = True
+        self.success    = success
+        self.elapsed_s  = elapsed
+        self.progress   = 100 if success else self.progress
+        self.log_queue.put(None)   # sentinel — tells SSE stream to close
+
+_reindex_state = _ReindexState()
+
 
 # ── Logging ────────────────────────────────────────────────
 logging.basicConfig(
@@ -102,7 +151,8 @@ def _is_rate_limited(session_id: str) -> bool:
 # ── Admin auth ───────────────────────────────────────────────
 _ADMIN_KEY      = os.getenv("ADMIN_API_KEY", "")
 _ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
-_ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin1234")
+_ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "").strip()
+_COOKIE_SECURE  = os.getenv("COOKIE_SECURE", "false").lower() in {"1", "true", "yes"}
 
 # ── Session store (MongoDB-backed) ──────
 _SESSION_TTL    = int(os.getenv("ADMIN_SESSION_TTL", str(8 * 3600)))  # seconds
@@ -120,7 +170,7 @@ async def verify_admin(
     x_admin_key: str | None = Header(default=None)
 ):
     """Dependency to verify admin via session cookie or API key."""
-    if _ADMIN_KEY and x_admin_key == _ADMIN_KEY:
+    if _ADMIN_KEY and x_admin_key and secrets.compare_digest(x_admin_key, _ADMIN_KEY):
         return True
     if _is_valid_session(admin_session):
         return True
@@ -224,21 +274,30 @@ class LoginRequest(BaseModel):
 
 
 @app.post("/api/admin/login")
-async def admin_login(body: LoginRequest):
+async def admin_login(body: LoginRequest, request: Request):
     """
     Validate admin credentials and issue a session cookie.
     Credentials are set via ADMIN_USERNAME and ADMIN_PASSWORD in .env.
-    Default: admin / admin1234  — change in production!
     """
-    if body.username != _ADMIN_USERNAME or body.password != _ADMIN_PASSWORD:
+    client_ip = request.client.host if request.client else "unknown"
+    if db_is_rate_limited(f"admin_login:{client_ip}", 5, 60):
+        raise HTTPException(status_code=429, detail="Too many login attempts. Please wait a minute.")
+
+    if not _ADMIN_PASSWORD:
+        raise HTTPException(status_code=503, detail="Admin password is not configured on server.")
+
+    username_ok = secrets.compare_digest(body.username, _ADMIN_USERNAME)
+    password_ok = secrets.compare_digest(body.password, _ADMIN_PASSWORD)
+    if not (username_ok and password_ok):
         raise HTTPException(status_code=401, detail="Invalid username or password.")
 
     token = _create_session()
-    response = JSONResponse({"success": True, "token": token})
+    response = JSONResponse({"success": True})
     response.set_cookie(
         key="admin_session",
         value=token,
         httponly=True,          # not accessible via JS — XSS safe
+        secure=_COOKIE_SECURE,
         samesite="lax",         # CSRF protection
         max_age=_SESSION_TTL,
         path="/",
@@ -251,15 +310,22 @@ async def admin_login(body: LoginRequest):
 # Admin — Settings Management
 # ════════════════════════════════════════════════════════════
 
+class AppSettingsUpdate(BaseModel):
+    agents: Optional[dict[str, bool]] = None
+    llm_summarize: Optional[bool] = None
+    smart_fallbacks: Optional[list] = None
+    followup_map: Optional[list] = None
+
+
 @app.get("/api/admin/settings")
 async def get_admin_settings(admin_session: str | None = Cookie(default=None), x_admin_key: str | None = Header(default=None)):
     await verify_admin(admin_session, x_admin_key)
     return get_cached_settings()
 
 @app.post("/api/admin/settings")
-async def update_admin_settings_endpoint(payload: dict, admin_session: str | None = Cookie(default=None), x_admin_key: str | None = Header(default=None)):
+async def update_admin_settings_endpoint(payload: AppSettingsUpdate, admin_session: str | None = Cookie(default=None), x_admin_key: str | None = Header(default=None)):
     await verify_admin(admin_session, x_admin_key)
-    success = update_app_settings(payload)
+    success = update_app_settings(payload.model_dump(exclude_none=True))
     if success:
         invalidate_settings_cache()
         return {"success": True}
@@ -322,10 +388,10 @@ async def admin_logs(
         return JSONResponse([])
 
     try:
-        col = query_logger._client["EDU_ANALYTICS"]["query_logs"]
+        col = query_logger._client[ANALYTICS_DB][LOGS_COLLECTION]
         filt = {}
         if source:
-            filt["source"] = {"$regex": source, "$options": "i"}
+            filt["source"] = {"$regex": re.escape(source), "$options": "i"}
         docs = list(
             col.find(filt, {"_id": 0})
                .sort("timestamp", -1)
@@ -388,6 +454,7 @@ async def admin_faqs_create(body: FAQCreateRequest, admin_session: str | None = 
             "category": body.category or "General",
         })
         bot.faq_agent.invalidate_cache()
+        bot.clear_answer_cache()
         return JSONResponse({"id": str(result.inserted_id), "question": q, "answer": a})
     except HTTPException:
         raise
@@ -404,10 +471,13 @@ async def admin_faqs_delete(faq_id: str, admin_session: str | None = Cookie(defa
     bot = _get_bot()
     try:
         from bson import ObjectId   # deferred — avoids crash if pymongo<4
+        if not ObjectId.is_valid(faq_id):
+            raise HTTPException(status_code=400, detail="Invalid FAQ ID")
         result = bot.faq_agent.collection.delete_one({"_id": ObjectId(faq_id)})
         if result.deleted_count == 0:
             raise HTTPException(status_code=404, detail="FAQ entry not found")
         bot.faq_agent.invalidate_cache()
+        bot.clear_answer_cache()
         return JSONResponse({"deleted": faq_id})
     except HTTPException:
         raise
@@ -476,6 +546,7 @@ async def admin_urls_add(body: URLRequest, admin_session: str | None = Cookie(de
         raise HTTPException(status_code=409, detail="URL already exists")
     urls.append(url)
     _write_urls(urls)
+    _get_bot().update_seed_urls(urls)
     return JSONResponse({"added": url, "total": len(urls)})
 
 
@@ -487,8 +558,10 @@ async def admin_urls_delete(body: URLRequest, admin_session: str | None = Cookie
     urls = _read_urls()
     if url not in urls:
         raise HTTPException(status_code=404, detail="URL not found")
-    _write_urls([u for u in urls if u != url])
-    return JSONResponse({"deleted": url, "total": len(urls) - 1})
+    updated_urls = [u for u in urls if u != url]
+    _write_urls(updated_urls)
+    _get_bot().update_seed_urls(updated_urls)
+    return JSONResponse({"deleted": url, "total": len(updated_urls)})
 
 
 # ════════════════════════════════════════════════════════════
@@ -550,31 +623,255 @@ class ReindexRequest(BaseModel):
 
 @app.post("/api/admin/reindex")
 async def admin_reindex(body: ReindexRequest, admin_session: str | None = Cookie(default=None), x_admin_key: str | None = Header(default=None)):
-    """Trigger a background reindex (incremental or full)."""
+    """
+    Trigger a background reindex (incremental or full).
+    Progress is streamed via GET /api/admin/reindex/status (SSE).
+    """
     await verify_admin(admin_session, x_admin_key)
 
     import threading
+    import time as _time
     from config import settings as _s
-    from pipeline import ensure_index
+
+    if _reindex_state.running:
+        return JSONResponse({"status": "already_running", "type": _reindex_state.reindex_type})
 
     bot           = _get_bot()
     vector_folder = _s.VECTOR_DB_FOLDER
+    rtype         = body.type   # "full" | "incremental"
+
+    _reindex_state.reset(rtype)
 
     def _run():
+        t0 = _time.perf_counter()
         try:
-            if body.type == "full":
-                state_file = Path(vector_folder) / "_index_state.json"
-                if state_file.exists():
-                    state_file.unlink()
-                if bot.vector_agent:
-                    bot.vector_agent.vectorstore = None
-            ensure_index(bot)
-            logger.info("Admin reindex (%s) complete.", body.type)
+            _reindex_state.emit("🔍 Scanning document folder…", 5)
+
+            from config import settings as _cfg
+            doc_folder = _cfg.DOCUMENT_FOLDER
+
+            if not Path(doc_folder).exists():
+                _reindex_state.emit("⚠️ Document folder not found — nothing to index.", 100)
+                _reindex_state.finish(False, _time.perf_counter() - t0)
+                return
+
+            # ── Collect files ──────────────────────────────────────────
+            import os as _os
+            all_files = []
+            for root, _, names in _os.walk(doc_folder):
+                for name in names:
+                    if _os.path.splitext(name)[1].lower() in (".pdf", ".txt"):
+                        all_files.append(_os.path.join(root, name))
+
+            _reindex_state.total_files = len(all_files)
+            _reindex_state.emit(f"📂 Found {len(all_files)} document(s) in {doc_folder}", 8)
+
+            if not all_files:
+                _reindex_state.emit("ℹ️ No PDF/TXT files found — index is empty.", 100)
+                _reindex_state.finish(True, _time.perf_counter() - t0)
+                return
+
+            # ── Wipe state files so reindex actually runs ──────────────
+            if rtype == "full":
+                _reindex_state.emit("🗑 Preparing full rebuild (serving live index during build)…", 10)
+                for fname in ("_index_state.json", ".index_meta.json"):
+                    p = Path(vector_folder) / fname
+                    if p.exists():
+                        p.unlink()
+                        _reindex_state.emit(f"   Deleted {fname}")
+            else:
+                # Incremental: only wipe .index_meta.json so docs_changed() fires
+                meta_p = Path(vector_folder) / ".index_meta.json"
+                if meta_p.exists():
+                    meta_p.unlink()
+                    _reindex_state.emit("   Deleted .index_meta.json → forcing change detection", 10)
+
+            # ── Figure out which files actually need indexing ──────────
+            if bot.vector_agent:
+                state = bot.vector_agent._load_state()
+                changed = [
+                    fp for fp in all_files
+                    if state.get(fp) != bot.vector_agent._file_sig(fp)
+                ]
+            else:
+                changed = all_files
+
+            if not changed:
+                _reindex_state.emit("✅ All documents already up-to-date — nothing to reindex.", 100)
+                _reindex_state.finish(True, _time.perf_counter() - t0)
+                return
+
+            _reindex_state.emit(f"📝 {len(changed)} file(s) need indexing:", 12)
+            for fp in changed:
+                _reindex_state.emit(f"   • {Path(fp).name}")
+
+            # ── Extract + chunk ────────────────────────────────────────
+            _reindex_state.emit("⚙️ Extracting text and chunking…", 15)
+            texts, metas = [], []
+
+            for fi, fp in enumerate(changed):
+                pct = 15 + int((fi / len(changed)) * 30)
+                _reindex_state.emit(f"   [{fi+1}/{len(changed)}] {Path(fp).name}", pct)
+                try:
+                    extracted = bot.vector_agent._extract_file(fp)
+                    for raw_text, meta in extracted:
+                        for chunk in bot.vector_agent._chunk(raw_text):
+                            clean = bot.vector_agent._clean_text(chunk)
+                            if bot.vector_agent._is_low_quality(clean):
+                                continue
+                            prepared = bot.vector_agent._format_passage(clean)
+                            h        = bot.vector_agent._hash(prepared)
+                            meta2    = dict(meta)
+                            meta2.update({
+                                "file_path": fp,
+                                "file_name": _os.path.basename(fp),
+                                "chunk_hash": h,
+                            })
+                            texts.append(prepared)
+                            metas.append(meta2)
+                except Exception as ex:
+                    _reindex_state.emit(f"   ⚠️ Error reading {Path(fp).name}: {ex}")
+                _reindex_state.done_files = fi + 1
+
+            texts, metas = bot.vector_agent._dedup(texts, metas)
+            _reindex_state.total_chunks = len(texts)
+            _reindex_state.emit(f"✂️ {len(texts)} unique chunks after dedup", 47)
+
+            if not texts:
+                _reindex_state.emit("⚠️ No indexable chunks found after dedup.", 100)
+                _reindex_state.finish(False, _time.perf_counter() - t0)
+                return
+
+            # ── Embed + add to FAISS ───────────────────────────────────
+            _reindex_state.emit(f"🧮 Embedding {len(texts)} chunks (batch size 100)…", 50)
+            batch_size = 100
+            total_batches = (len(texts) + batch_size - 1) // batch_size
+
+            from langchain_community.vectorstores import FAISS as _FAISS
+
+            if rtype == "full":
+                target_vs = None
+                for bi in range(0, len(texts), batch_size):
+                    batch_n    = bi // batch_size + 1
+                    batch_pct  = 50 + int((batch_n / total_batches) * 40)
+                    bt = texts[bi:bi + batch_size]
+                    bm = metas[bi:bi + batch_size]
+                    _reindex_state.emit(
+                        f"   Batch {batch_n}/{total_batches} — {len(bt)} chunks", batch_pct
+                    )
+                    if target_vs is None:
+                        target_vs = _FAISS.from_texts(
+                            bt, bot.vector_agent.embeddings, metadatas=bm
+                        )
+                    else:
+                        target_vs.add_texts(bt, metadatas=bm)
+
+                # ── Save index + atomic swap ───────────────────────────
+                _reindex_state.emit("💾 Saving FAISS index to disk…", 92)
+                target_vs.save_local(vector_folder)
+                bot.vector_agent.replace_vectorstore(target_vs)
+            else:
+                for bi in range(0, len(texts), batch_size):
+                    batch_n    = bi // batch_size + 1
+                    batch_pct  = 50 + int((batch_n / total_batches) * 40)
+                    bt = texts[bi:bi + batch_size]
+                    bm = metas[bi:bi + batch_size]
+                    _reindex_state.emit(
+                        f"   Batch {batch_n}/{total_batches} — {len(bt)} chunks", batch_pct
+                    )
+                    if bot.vector_agent.vectorstore is None:
+                        new_vs = _FAISS.from_texts(
+                            bt, bot.vector_agent.embeddings, metadatas=bm
+                        )
+                        bot.vector_agent.replace_vectorstore(new_vs)
+                    else:
+                        bot.vector_agent.vectorstore.add_texts(bt, metadatas=bm)
+
+                # ── Save index ─────────────────────────────────────────
+                _reindex_state.emit("💾 Saving FAISS index to disk…", 92)
+                bot.vector_agent.vectorstore.save_local(vector_folder)
+
+            _reindex_state.emit("📌 Updating index state files…", 95)
+            new_state = bot.vector_agent._load_state()
+            for fp in changed:
+                new_state[fp] = bot.vector_agent._file_sig(fp)
+            bot.vector_agent._save_state(new_state)
+
+            # Also update pipeline meta so docs_changed() stays quiet
+            from pipeline import _docs_signature, _save_meta
+            _save_meta(_docs_signature(doc_folder))
+            bot.clear_answer_cache()
+
+            elapsed = _time.perf_counter() - t0
+            _reindex_state.emit(
+                f"✅ Reindex complete — {len(texts)} chunks from {len(changed)} file(s) in {elapsed:.1f}s",
+                100,
+            )
+            logger.info("Admin reindex (%s) complete: %d chunks in %.1fs", rtype, len(texts), elapsed)
+            _reindex_state.finish(True, elapsed)
+
         except Exception as e:
-            logger.error("Admin reindex error: %s", e)
+            elapsed = _time.perf_counter() - t0
+            _reindex_state.emit(f"❌ Reindex failed: {e}", _reindex_state.progress)
+            logger.error("Admin reindex error: %s", e, exc_info=True)
+            _reindex_state.finish(False, elapsed)
 
     threading.Thread(target=_run, daemon=True).start()
-    return JSONResponse({"status": "started", "type": body.type})
+    return JSONResponse({"status": "started", "type": rtype})
+
+
+@app.get("/api/admin/reindex/status")
+async def admin_reindex_status(admin_session: str | None = Cookie(default=None), x_admin_key: str | None = Header(default=None)):
+    """
+    SSE stream of live reindex progress.
+    The browser connects here immediately after POSTing /api/admin/reindex
+    and receives one event per log line until the sentinel (None) arrives.
+    """
+    await verify_admin(admin_session, x_admin_key)
+
+    async def _generate():
+        import asyncio as _aio
+        state = _reindex_state
+        # If nothing is running yet, wait up to 3s for the thread to start
+        for _ in range(30):
+            if state.running or state.finished:
+                break
+            await _aio.sleep(0.1)
+
+        while True:
+            try:
+                item = state.log_queue.get(timeout=0.15)
+            except _queue.Empty:
+                # Keepalive comment — prevents nginx/browser from closing the connection
+                yield ": keepalive\n\n"
+                if state.finished and state.log_queue.empty():
+                    break
+                continue
+
+            if item is None:
+                # Sentinel — reindex thread finished; send final done event
+                yield _sse("reindex_done", {
+                    "success":  state.success,
+                    "elapsed":  round(state.elapsed_s, 1),
+                    "chunks":   state.total_chunks,
+                    "files":    state.done_files or state.total_files,
+                    "type":     state.reindex_type,
+                })
+                break
+
+            yield _sse("reindex_log", {
+                "msg": item["msg"],
+                "pct": item["pct"],
+            })
+
+    return StreamingResponse(
+        _generate(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control":     "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 # ════════════════════════════════════════════════════════════
@@ -664,6 +961,31 @@ async def _stream_answer(request: AskRequest) -> AsyncIterator[str]:
     app_settings = get_cached_settings()
     agents_enabled = app_settings.get("agents", {})
 
+    # ── Answer Cache (check before any agent) ────────────
+    cached = bot.get_cached_answer(enriched)
+    if cached:
+        logger.info("Cache hit for: '%s'", enriched[:40])
+        answer      = cached.get("answer", "")
+        source      = cached.get("source", "Cache")
+        confidence  = cached.get("confidence", "high")
+        suggs       = get_followup_suggestions(question, answer)
+        elapsed_ms  = int((time.perf_counter() - t_start) * 1000)
+        yield _sse("done", {
+            "answer":      answer,
+            "source":      source,
+            "confidence":  confidence,
+            "from_cache":  True,
+            "links":       cached.get("links", []),
+            "suggestions": suggs,
+        })
+        query_logger.log(
+            question=question, enriched_question=enriched,
+            source=source, confidence=confidence,
+            from_cache=True, response_time_ms=elapsed_ms,
+            session_id=session_id,
+        )
+        return
+
     # ── Step 1: FAQ ───────────────────────────────────────
     faq_result = None
     if agents_enabled.get("faq", True):
@@ -671,7 +993,7 @@ async def _stream_answer(request: AskRequest) -> AsyncIterator[str]:
             "step": 1, "label": "Checking FAQ database", "status": "active"
         })
         try:
-            dbg = bot.faq_agent.answer_with_debug(enriched)
+            dbg = await asyncio.to_thread(bot.faq_agent.answer_with_debug, enriched)
             if dbg and int(dbg.get("score", 0) or 0) >= bot.faq_min_score:
                 ans = str(dbg.get("answer", "")).strip()
                 if ans:
@@ -749,7 +1071,7 @@ async def _stream_answer(request: AskRequest) -> AsyncIterator[str]:
     chunk = None
     chunk_source = None
     for name in filtered_order:
-        result = bot._run_retriever(name, enriched)
+        result = await asyncio.to_thread(bot._run_retriever, name, enriched)
         if result:
             chunk = result
             chunk_source = name
@@ -787,63 +1109,74 @@ async def _stream_answer(request: AskRequest) -> AsyncIterator[str]:
         "step": 2, "label": f"{retrieval_label} ✓", "status": "done"
     })
 
-    # ── Step 3: LLM Generation — real token streaming ────
+    # ── Phase 2.1: Chunk relevance gate ──────────────────
+    # Before calling the LLM, verify the retrieved chunks are actually
+    # relevant to the question. If all chunks score below 35 fuzz ratio,
+    # there is no point calling the LLM — it will hallucinate or say
+    # NOT_FOUND. Trigger fallback immediately instead.
+    from rapidfuzz import fuzz as _fuzz
+    _chunk_texts = chunk if isinstance(chunk, list) else [chunk]
+    _q_lower = enriched.lower()
+    _max_chunk_score = max(
+        int(_fuzz.token_set_ratio(_q_lower, (c or "").lower()))
+        for c in _chunk_texts
+    ) if _chunk_texts else 0
+
+    if _max_chunk_score < 35:
+        logger.info(
+            "Chunk relevance gate: max_score=%d < 35 for question='%s' — skipping LLM, using fallback",
+            _max_chunk_score, enriched[:60],
+        )
+        yield _sse("pipeline_step", {
+            "step": 2, "label": "Content found but not relevant enough", "status": "done"
+        })
+        fallback = get_smart_fallback(question)
+        if fallback:
+            _fb_answer = fallback["message"] + "\n\n\U0001f4de Phone: 02136628381\n\U0001f4e7 Email: admissions@kiet.edu.pk | info@kiet.edu.pk"
+            _fb_links = [{"label": fallback["link_label"], "url": fallback["link_url"]}]
+        else:
+            _fb_answer = bot._fallback()["answer"]
+            _fb_links = []
+        elapsed_ms = int((time.perf_counter() - t_start) * 1000)
+        yield _sse("done", {
+            "answer":      _fb_answer,
+            "source":      "Fallback",
+            "confidence":  "fallback",
+            "from_cache":  False,
+            "links":       _fb_links,
+            "suggestions": [],
+        })
+        query_logger.log(
+            question=question, enriched_question=enriched,
+            source="Fallback", confidence="fallback",
+            from_cache=False, response_time_ms=elapsed_ms,
+            session_id=session_id,
+        )
+        return
+
+    # ── Step 3: LLM Generation ───────────────────────────────────────────────
+    # Uses blocking generate() to produce the COMPLETE answer in one shot.
+    # generate_stream() was removed — TextIteratorStreamer stops early on CPU.
+    # Answer is validated before being sent; bad answers trigger fallback/retry.
     yield _sse("pipeline_step", {
         "step": 3, "label": "Generating answer", "status": "active"
     })
 
     source_urls = bot._extract_source_urls(chunk)
     clean_chunk = bot._strip_source_lines(chunk)
-    tokens_so_far: list[str] = []
 
-    try:
-        loop = asyncio.get_event_loop()
-        gen = bot.llm_agent.generate_stream(
-            question=enriched,
-            context=clean_chunk,
-            conversation_history=conversation_history_str,
-        )
-        # Run blocking LLM iterator in a thread so the event loop isn't blocked
-        while True:
-            token_text = await loop.run_in_executor(_llm_executor, next, gen, None)
-            if token_text is None:
-                break
-            if token_text:
-                tokens_so_far.append(token_text)
-                yield _sse("token", {"token": token_text})
-    except StopIteration:
-        pass
-    except Exception as e:
-        logger.error("LLM streaming error: %s", e)
-
-    full_answer = "".join(tokens_so_far).strip()
-
-    if not full_answer:
-        fallback = get_smart_fallback(question)
-        if fallback:
-            full_answer = fallback["message"] + "\n\n\U0001f4de Phone: 02136628381\n\U0001f4e7 Email: admissions@kiet.edu.pk | info@kiet.edu.pk"
-            links = [{"label": fallback["link_label"], "url": fallback["link_url"]}]
-        else:
-            full_answer = bot._fallback()["answer"]
-            links = []
-        elapsed_ms  = int((time.perf_counter() - t_start) * 1000)
-        yield _sse("done", {
-            "answer":      full_answer,
-            "source":      "Fallback",
-            "confidence":  "fallback",
-            "from_cache":  False,
-            "links":       links,
-            "suggestions": [],
-        })
-        return
-
-    # ── Not-available detection ────────────────────────────
-    # If the LLM says "not mentioned in context" it means the retrieved
-    # chunks did not contain the answer — treat this as a retrieval miss
-    # and try the OTHER retriever before falling back completely.
+    # ── Phrases that mean the LLM found nothing useful ───────────────────────
+    # Covers: explicit NOT_FOUND sentinels, meta-commentary hallucinations
+    # ("no mention in conversation history", "my last update"), and all the
+    # common "I don't know" variants the 1B model produces.
     _NOT_AVAILABLE_PHRASES = (
+        # Explicit sentinel
+        "not_found", "notfound",
+        # Context-grounding failures
         "not mentioned in the given context",
         "not mentioned in the context",
+        "not mentioned within this conversation",
+        "no specific details",
         "not available in the current data",
         "not found in the context",
         "no information available",
@@ -874,22 +1207,89 @@ async def _stream_answer(request: AskRequest) -> AsyncIterator[str]:
         "i'm unable to",
         "not covered in",
         "outside the scope",
+        # Meta-commentary hallucinations — model talks about itself/history
+        # instead of answering from context (seen in screenshot bug)
+        "no specific details about any recent changes were mentioned",
+        "this response will be updated",
+        "based upon new conversations",
+        "as per my last update",
+        "previous interaction",
+        "conversation history",
+        "within this conversation history",
+        "my last update",
+        "since our previous",
+        "please note:",
+        "**update:**",
+        "i will update",
+        "will be updated",
     )
 
-    _answer_lower = full_answer.lower()
-    _llm_found_nothing = any(p in _answer_lower for p in _NOT_AVAILABLE_PHRASES)
+    def _is_bad_answer(text: str, question: str) -> bool:
+        """
+        Returns True if the answer should be rejected and fallback triggered.
+
+        Three checks:
+          1. Empty answer.
+          2. Contains a known bad phrase (NOT_FOUND / meta-commentary).
+          3. Grounding check — none of the question's meaningful keywords
+             appear in the answer. Catches hallucinations that don't match
+             any bad phrase but are clearly off-topic (e.g. the model
+             talks about 'conversation history' for a grading question).
+        """
+        if not text:
+            return True
+        lower = text.lower()
+
+        # Check 1: bad phrases
+        if any(p in lower for p in _NOT_AVAILABLE_PHRASES):
+            return True
+
+        # Check 2: grounding — at least one meaningful question keyword
+        # must appear in the answer
+        _stop = {
+            "what", "is", "are", "the", "a", "an", "of", "for", "in",
+            "at", "by", "with", "this", "that", "how", "does", "do",
+            "tell", "me", "about", "give", "show", "explain", "latest",
+            "kiet", "university",
+        }
+        q_keywords = [
+            w for w in question.lower().split()
+            if w not in _stop and len(w) > 2
+        ]
+        if q_keywords and not any(kw in lower for kw in q_keywords):
+            logger.info(
+                "Grounding check failed — no question keyword in answer. "
+                "keywords=%s answer_start='%s'",
+                q_keywords[:5], text[:80],
+            )
+            return True
+
+        return False
+
+    # ── Primary LLM call (blocking, complete answer) ─────────────────────────
+    try:
+        full_answer = await asyncio.get_event_loop().run_in_executor(
+            _llm_executor,
+            lambda: bot.llm_agent.generate(
+                question=enriched,
+                context=clean_chunk,
+                conversation_history=conversation_history_str,
+            ),
+        )
+        full_answer = (full_answer or "").strip()
+    except Exception as e:
+        logger.error("LLM generate error: %s", e)
+        full_answer = ""
+
+    _llm_found_nothing = _is_bad_answer(full_answer, enriched)
 
     if _llm_found_nothing:
         logger.info(
-            "LLM returned not-available for source=%s — trying fallback retriever",
-            chunk_source
+            "LLM returned bad/hallucinated answer for source=%s — trying fallback retriever",
+            chunk_source,
         )
 
-        # Tell the browser to wipe the already-streamed "not mentioned" tokens
-        # from the chat bubble before we try again or show the fallback
-        yield _sse("clear_tokens", {})
-
-        # Try the other retriever (if VectorDB was used, try WEB, and vice versa)
+        # Try the other retriever (VectorDB → WEB or WEB → VectorDB)
         _fallback_source = "WEB" if chunk_source == "VECTOR" else "VECTOR"
         if _fallback_source == "WEB" and not agents_enabled.get("webscraper", True):
             _fallback_source = None
@@ -902,10 +1302,12 @@ async def _stream_answer(request: AskRequest) -> AsyncIterator[str]:
             "status": "active",
         })
 
-        _fallback_chunk = bot._run_retriever(_fallback_source, enriched)
+        _fallback_chunk = (
+            await asyncio.to_thread(bot._run_retriever, _fallback_source, enriched)
+            if _fallback_source else None
+        )
 
         if _fallback_chunk:
-            # Got chunks from the other retriever — re-run LLM
             yield _sse("pipeline_step", {
                 "step": 2,
                 "label": f"{'Website' if _fallback_source == 'WEB' else 'Knowledge base'} — content found ✓",
@@ -920,33 +1322,21 @@ async def _stream_answer(request: AskRequest) -> AsyncIterator[str]:
                 "step": 3, "label": "Generating answer (retry)", "status": "active"
             })
 
-            tokens_so_far = []
-            #async for sse_msg in _stream_llm_tokens(enriched, clean_chunk, conversation_history_str, tokens_so_far):
-            #    yield sse_msg
             try:
-                loop = asyncio.get_event_loop()
-                gen = bot.llm_agent.generate_stream(
-                    question=enriched,
-                    context=clean_chunk,
-                    conversation_history=conversation_history_str,
+                full_answer = await asyncio.get_event_loop().run_in_executor(
+                    _llm_executor,
+                    lambda: bot.llm_agent.generate(
+                        question=enriched,
+                        context=clean_chunk,
+                        conversation_history=conversation_history_str,
+                    ),
                 )
-                while True:
-                    token_text = await loop.run_in_executor(_llm_executor, next, gen, None)
-                    if token_text is None:
-                        break
-                    if token_text:
-                        tokens_so_far.append(token_text)
-                        yield _sse("token", {"token": token_text})
-            except StopIteration:
-                pass
+                full_answer = (full_answer or "").strip()
             except Exception as e:
-                logger.error("LLM retry streaming error: %s", e)
+                logger.error("LLM retry generate error: %s", e)
+                full_answer = ""
 
-            full_answer = "".join(tokens_so_far).strip()
-
-            # If retry also says not-available — fall through to hard fallback
-            _retry_lower = full_answer.lower()
-            _retry_failed = not full_answer or any(p in _retry_lower for p in _NOT_AVAILABLE_PHRASES)
+            _retry_failed = _is_bad_answer(full_answer, enriched)
 
             if _retry_failed:
                 logger.info("Retry retriever also yielded no answer — using hard fallback")
@@ -961,8 +1351,6 @@ async def _stream_answer(request: AskRequest) -> AsyncIterator[str]:
                 yield _sse("pipeline_step", {
                     "step": 3, "label": "No answer found in any source", "status": "done"
                 })
-                # Wipe retry tokens from frontend so fallback message renders
-                yield _sse("clear_tokens", {})
                 yield _sse("done", {
                     "answer":      full_answer,
                     "source":      "Fallback",
@@ -993,8 +1381,6 @@ async def _stream_answer(request: AskRequest) -> AsyncIterator[str]:
                 full_answer = bot._fallback()["answer"]
                 links = []
             elapsed_ms  = int((time.perf_counter() - t_start) * 1000)
-            # Wipe any remaining tokens from frontend so fallback message renders
-            yield _sse("clear_tokens", {})
             yield _sse("done", {
                 "answer":      full_answer,
                 "source":      "Fallback",
@@ -1016,26 +1402,82 @@ async def _stream_answer(request: AskRequest) -> AsyncIterator[str]:
     })
 
     # ── Step 4: Consistency check ─────────────────────────
-    yield _sse("pipeline_step", {
-        "step": 4, "label": "Consistency check", "status": "active"
-    })
+    if agents_enabled.get("consistency", True):
+        yield _sse("pipeline_step", {
+            "step": 4, "label": "Consistency check", "status": "active"
+        })
 
-    chunk_text = "\n\n".join(clean_chunk) if isinstance(clean_chunk, list) else clean_chunk
-    final_answer, passed, _ = bot.consistency_agent.check_and_fix(
-        question=enriched, answer=full_answer, chunk=chunk_text,
-    )
+        chunk_text = "\n\n".join(clean_chunk) if isinstance(clean_chunk, list) else clean_chunk
+        final_answer, passed, _ = await asyncio.to_thread(
+            bot.consistency_agent.check_and_fix,
+            question=enriched,
+            answer=full_answer,
+            chunk=chunk_text,
+        )
 
-    yield _sse("pipeline_step", {
-        "step": 4,
-        "label": "Consistency check ✓" if passed else "Consistency — regenerated",
-        "status": "done",
-    })
+        yield _sse("pipeline_step", {
+            "step": 4,
+            "label": "Consistency check ✓" if passed else "Consistency — failed, using fallback",
+            "status": "done",
+        })
+    else:
+        yield _sse("pipeline_step", {
+            "step": 4,
+            "label": "Consistency check — skipped (disabled)",
+            "status": "done",
+        })
+        final_answer, passed = full_answer, True
+
+    # ── CRITICAL: if consistency failed, NEVER show the answer ───────────────
+    # passed=False means the checker exhausted all retries and could not produce
+    # a grounded answer. Showing the failed answer would be showing a hallucination.
+    if not passed:
+        logger.warning(
+            "Consistency check failed after all retries for question='%s' — returning fallback.",
+            enriched[:60],
+        )
+        fallback = get_smart_fallback(question)
+        if fallback:
+            fallback_answer = fallback["message"] + "\n\n\U0001f4de Phone: 02136628381\n\U0001f4e7 Email: admissions@kiet.edu.pk | info@kiet.edu.pk"
+            links = [{"label": fallback["link_label"], "url": fallback["link_url"]}]
+        else:
+            fallback_answer = bot._fallback()["answer"]
+            links = []
+        elapsed_ms = int((time.perf_counter() - t_start) * 1000)
+        yield _sse("done", {
+            "answer":      fallback_answer,
+            "source":      "Fallback",
+            "confidence":  "fallback",
+            "from_cache":  False,
+            "links":       links,
+            "suggestions": [],
+        })
+        query_logger.log(
+            question=question, enriched_question=enriched,
+            source="Fallback", confidence="fallback",
+            from_cache=False, response_time_ms=elapsed_ms,
+            session_id=session_id,
+        )
+        return
 
     # ── Step 5: Summarize + links ─────────────────────────
-    summarized = bot.summarizing_agent.summarize(final_answer)
+    summarized = await asyncio.to_thread(bot.summarizing_agent.summarize, final_answer)
     summarized = bot._append_links(enriched, summarized, source_urls, chunk_source)
-    if passed:
-        bot._store_to_faq(enriched, summarized)
+
+    # Only auto-store to FAQ when:
+    # 1. Consistency check passed (answer is grounded)
+    # 2. Answer has enough substance (>20 words)
+    # 3. Answer does not contain any "not available" / NOT_FOUND phrases
+    _answer_lower_check = summarized.lower()
+    _is_substantive = len(summarized.split()) > 20
+    _is_grounded = passed
+    _is_not_fallback_phrase = not any(p in _answer_lower_check for p in (
+        "not_found", "not available", "not mentioned", "no information",
+        "cannot find", "unable to find", "outside the scope",
+    ))
+    if _is_grounded and _is_substantive and _is_not_fallback_phrase:
+        # FIX: pass original question (not enriched) so future FAQ lookups succeed
+        bot._store_to_faq(question, summarized)
 
     confidence = _determine_confidence(
         f"{chunk_source} Agent", str(passed)
@@ -1053,11 +1495,20 @@ async def _stream_answer(request: AskRequest) -> AsyncIterator[str]:
             links.append({"label": label, "url": url})
 
     if chunk_source == "WEB":
-        final_source = "Web"
+        final_source = "Web → LLM"
     elif chunk_source == "VECTOR":
-        final_source = source_urls[0] if source_urls else "Document"
+        final_source = "VectorDB → LLM"
     else:
         final_source = f"{chunk_source} → LLM"
+
+    # ── Write to answer cache (only on success) ─────────
+    _cache_payload = {
+        "answer":     summarized,
+        "source":     final_source,
+        "confidence": confidence,
+        "links":      links,
+    }
+    bot.set_cached_answer(enriched, _cache_payload)
 
     yield _sse("done", {
         "answer":      summarized,

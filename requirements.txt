@@ -1,85 +1,111 @@
 # ============================================================
-# EDU Assist — Requirements (Iteration 6)
+# EDU Assist — Requirements (Iteration 8 — Final)
 # ============================================================
 # Setup:
-#   1. Delete old venv folder
+#   1. Delete old venv folder (if upgrading)
 #   2. python -m venv venv
-#   3. venv\Scripts\activate
+#   3. venv\Scripts\activate        (Windows)
+#      source venv/bin/activate     (Linux / Mac)
 #   4. pip install -r requirements.txt
 #
-# For GPU support (CUDA), replace torch line with:
+# GPU support (CUDA 11.8):
 #   pip install torch --index-url https://download.pytorch.org/whl/cu118
+#   then: pip install -r requirements.txt
+#
+# GPU support (CUDA 12.1):
+#   pip install torch --index-url https://download.pytorch.org/whl/cu121
+#   then: pip install -r requirements.txt
 # ============================================================
 
 
 # ============================================================
-# Web Framework (Iteration 6 — replaces Streamlit)
+# Web Framework
 # ============================================================
-fastapi>=0.110.0                # Web framework
-uvicorn>=0.29.0                 # ASGI server
-python-multipart>=0.0.9         # File upload support (Iteration 7)
+fastapi>=0.110.0                # ASGI web framework
+uvicorn>=0.29.0                 # ASGI server (use uvicorn[standard] for production)
+python-multipart>=0.0.9         # File upload support (admin document uploads)
 
 
 # ============================================================
 # Database
 # ============================================================
-pymongo>=4.6.0                  # MongoDB client (FAQ Agent + Analytics)
+pymongo>=4.6.0                  # MongoDB driver — FAQ Agent, Analytics, Sessions, Settings
 
 
 # ============================================================
 # Vector Store & Embeddings
 # ============================================================
-faiss-cpu>=1.7.4                # FAISS vector store (use faiss-gpu for GPU)
+faiss-cpu>=1.7.4                # FAISS vector store — CPU build
+                                # (swap for faiss-gpu if running on CUDA)
 langchain>=0.2.0                # LangChain core
 langchain-community>=0.2.0      # FAISS vectorstore integration
 langchain-huggingface>=0.0.3    # HuggingFace embeddings via LangChain
 langchain-text-splitters>=0.2.0 # RecursiveCharacterTextSplitter
-sentence-transformers>=2.7.0    # Required by HuggingFaceEmbeddings (e5-base-v2)
+sentence-transformers>=2.7.0    # Required by HuggingFaceEmbeddings (e5-base-v2) AND cross-encoder reranker
 
 
 # ============================================================
 # LLM & HuggingFace
 # ============================================================
-torch>=2.1.0                    # PyTorch (CPU build — see note above for GPU)
+torch>=2.1.0                    # PyTorch — CPU build by default (see GPU note above)
 transformers>=4.40.0            # AutoTokenizer, AutoModelForCausalLM, TextIteratorStreamer
-huggingface-hub>=0.23.0         # HuggingFace login + model download
-accelerate>=0.29.0              # Required for low_cpu_mem_usage + device_map
+huggingface-hub>=0.23.0         # HuggingFace login + gated model download
+accelerate>=0.29.0              # low_cpu_mem_usage + device_map support
 
 
 # ============================================================
 # PDF Extraction
 # ============================================================
-pymupdf>=1.24.0                 # Primary PDF extractor (fitz) — handles complex layouts
-PyPDF2>=3.0.0                   # Fallback PDF extractor
+pymupdf>=1.24.0                 # Primary PDF extractor (fitz) — complex layouts, tables, unicode
+PyPDF2>=3.0.0                   # Fallback PDF extractor (used if pymupdf unavailable)
 
 
 # ============================================================
 # Web Scraping
 # ============================================================
-crawl4ai>=0.3.0                 # Async web crawler with Playwright support
+crawl4ai>=0.3.0                 # Async web crawler with optional Playwright support
 beautifulsoup4>=4.12.0          # HTML parsing
-lxml>=5.1.0                     # Faster HTML parser backend for BeautifulSoup
+lxml>=5.1.0                     # Fast HTML/XML parser backend for BeautifulSoup
+httpx>=0.27.0                   # Async HTTP client (static scraping fallback)
 
 
 # ============================================================
 # Fuzzy Matching
 # ============================================================
-rapidfuzz>=3.6.0                # Fast fuzzy string matching (FAQ + reranking)
+rapidfuzz>=3.6.0                # Fast fuzzy string matching — FAQ Agent, consistency checker,
+                                # chunk relevance gate, retrieval reranking
 
 
 # ============================================================
 # Configuration & Environment
 # ============================================================
-python-dotenv>=1.0.0            # Load secrets from .env file
+python-dotenv>=1.0.0            # Load secrets from .env file (MONGO_URI, HF_TOKEN, etc.)
 
 
 # ============================================================
-# Utilities (stdlib — no install needed, listed for reference)
+# Optional — Playwright (dynamic JS-rendered page scraping)
+# Install separately after pip install:
+#   playwright install chromium
 # ============================================================
-# asyncio      — built-in
-# threading    — built-in
-# pathlib      — built-in
-# hashlib      — built-in
-# logging      — built-in
-# dataclasses  — built-in
-# collections  — built-in
+# playwright>=1.43.0            # Uncomment to enable Playwright-based scraping
+
+
+# ============================================================
+# Optional — Progress bars (VectorDB indexing)
+# ============================================================
+tqdm>=4.66.0                    # Progress bars during FAISS chunk embedding
+
+
+# ============================================================
+# Stdlib — no install needed (listed for documentation only)
+# ============================================================
+# asyncio       built-in — async event loop
+# threading     built-in — thread-safe singletons, cache writer
+# shelve        built-in — persistent answer cache
+# hashlib       built-in — cache keys, chunk dedup
+# pathlib       built-in — cross-platform file paths
+# logging       built-in — structured logging
+# dataclasses   built-in — config objects
+# collections   built-in — OrderedDict LRU cache
+# queue         built-in — background cache writer queue
+# concurrent    built-in — ThreadPoolExecutor for async LLM calls

@@ -115,15 +115,28 @@ class SummarizingAgent:
             logger.debug("[Summarizer] Path 4/5: prose %d words — sentence-split (no LLM)", word_count)
             return self._sentence_split(answer)
 
-        # ── Path 6: Long unstructured prose — LLM summarize ──
-        logger.debug("[Summarizer] Path 6: long prose %d words — LLM summarization", word_count)
+        # ── Path 6: Long unstructured prose — LLM summarize (if enabled) ──
+        logger.debug("[Summarizer] Path 6: long prose %d words — checking LLM summarization flag", word_count)
+        # Allow admin to disable LLM summarization (saves latency — one less LLM call).
+        # Falls back to sentence-split which is fast and produces good enough output.
+        _llm_summarize_enabled = True
         try:
-            result = self._llm_summarize(answer)
-            if result and len(self._extract_bullets(result)) >= 1:
-                logger.debug("[Summarizer] Path 6: LLM summarization succeeded")
-                return result
-        except Exception as e:
-            logger.warning("[Summarizer] LLM summarize error: %s", e)
+            from utils.db_settings import get_cached_settings as _gcs
+            _llm_summarize_enabled = _gcs().get("llm_summarize", True)
+        except Exception:
+            pass  # settings unavailable — default to enabled
+
+        if _llm_summarize_enabled:
+            logger.debug("[Summarizer] Path 6: LLM summarization enabled — calling LLM")
+            try:
+                result = self._llm_summarize(answer)
+                if result and len(self._extract_bullets(result)) >= 1:
+                    logger.debug("[Summarizer] Path 6: LLM summarization succeeded")
+                    return result
+            except Exception as e:
+                logger.warning("[Summarizer] LLM summarize error: %s", e)
+        else:
+            logger.debug("[Summarizer] Path 6: LLM summarization disabled via admin settings")
 
         # ── Path 6 fallback: LLM failed, sentence-split ──────
         logger.debug("[Summarizer] Path 6 fallback: sentence-split")

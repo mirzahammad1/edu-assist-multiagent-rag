@@ -23,31 +23,27 @@ logger = logging.getLogger("eduassist.orchestrator")
 
 class OrchestratorAgent:
     """
-    Full 8-step RAG pipeline for EDU Assist — Iteration 4.
+    Full 8-step RAG pipeline for EDU Assist.
 
-      [1] FAQ Agent       — MongoDB fuzzy + core-topic match
-      [2] VectorDB Agent  — FAISS semantic search (top-3 chunks)
-      [3] WebScraper      — Live KIET website crawl (top-3 chunks)
-      [4] LLM Agent       — Generates answer from merged chunks + conversation history
-      [5] Consistency     — Hallucination detection + retry
-      [6] Summarizer      — Student-friendly bullet-point output
-      [7] Link Appender   — Appends relevant KIET links
-      [8] FAQ Storage     — Stores verified Q&A back to MongoDB
+      [1] Answer Cache     — instant return for repeated questions
+      [2] FAQ Agent        — MongoDB fuzzy + core-topic match
+      [3] VectorDB Agent   — FAISS semantic search + cross-encoder reranking
+      [4] WebScraper       — Live KIET website crawl
+      [5] LLM Agent        — Generates answer from merged chunks + conversation history
+      [6] Consistency      — Hallucination detection + retry
+      [7] Summarizer       — Student-friendly bullet-point output
+      [8] FAQ Storage      — Stores verified Q&A back to MongoDB (original question)
 
-    Iteration 4 additions:
-      - Answer caching     — Same question returns instantly from cache ✅
-      - Confidence scores  — Every answer tagged high / medium / low ✅
-      - History-aware LLM  — Conversation history passed to LLM ✅
-
-    Smart routing:
-      - Time-sensitive / admission date queries  → WEB first
-      - Program / event / admission queries      → WEB first
-      - All others                               → VECTOR first
+    Fixes applied vs previous version:
+    - Answer cache is now WIRED INTO the pipeline (was dead code — never called)
+    - _store_to_faq() now receives the ORIGINAL question (not enriched)
+      so future FAQ lookups succeed
+    - _store_to_faq() uses upsert-style update_one to prevent duplicates
+    - Source labels standardized: "FAQ Agent", "VectorDB → LLM", "Web → LLM", "Fallback"
     """
 
-    # ✅ Iteration 4: Cache settings
-    _CACHE_TTL_SECONDS = 3600       # 1 hour — cached answers expire after this
-    _CACHE_MAX_SIZE    = 500        # max entries before LRU eviction
+    _CACHE_TTL_SECONDS = 3600
+    _CACHE_MAX_SIZE    = 500
 
     LINK_KEYWORDS = {
         "admission", "apply", "application", "form",
@@ -62,7 +58,6 @@ class OrchestratorAgent:
     }
 
     FALLBACK_LINKS = {
-        # Admissions
         "admission":    ("🎓 Admissions",            "https://admissions.kiet.edu.pk/"),
         "apply":        ("🎓 Apply Online",           "https://kiet.edu.pk/apply"),
         "eligibility":  ("📋 Admission Process",      "https://admissions.kiet.edu.pk/admission-process/"),
@@ -74,11 +69,9 @@ class OrchestratorAgent:
         "deadline":     ("📅 Admission Schedule",     "https://admissions.kiet.edu.pk/admission-schedule/"),
         "schedule":     ("📅 Admission Schedule",     "https://admissions.kiet.edu.pk/admission-schedule/"),
         "merit":        ("📅 Admission Schedule",     "https://admissions.kiet.edu.pk/admission-schedule/"),
-        # Fee & Scholarship
         "fee":          ("💰 Fee Structure",          "https://kiet.edu.pk/fee-structure/"),
         "scholarship":  ("🏆 Scholarship & Discount", "https://admissions.kiet.edu.pk/scholarship-fee-discount/"),
         "discount":     ("🏆 Scholarship & Discount", "https://admissions.kiet.edu.pk/scholarship-fee-discount/"),
-        # Programs
         "program":      ("📚 All Programs",           "https://kiet.edu.pk/programs/"),
         "courses":      ("📚 All Programs",           "https://kiet.edu.pk/programs/"),
         "bachelor":     ("📚 All Programs",           "https://kiet.edu.pk/programs/"),
@@ -89,20 +82,17 @@ class OrchestratorAgent:
         "management":   ("💼 COMS Faculty",           "https://coms.kiet.edu.pk/"),
         "mba":          ("💼 COMS Faculty",           "https://coms.kiet.edu.pk/"),
         "bba":          ("💼 COMS Faculty",           "https://coms.kiet.edu.pk/"),
-        # Events
         "event":        ("📅 Events & News",          "https://kiet.edu.pk/events-news/"),
         "code jung":    ("📅 Events & News",          "https://kiet.edu.pk/events-news/"),
         "hackathon":    ("📅 Events & News",          "https://kiet.edu.pk/events-news/"),
         "seminar":      ("📅 Events & News",          "https://kiet.edu.pk/events-news/"),
         "workshop":     ("📅 Events & News",          "https://kiet.edu.pk/events-news/"),
-        # Student
         "portal":       ("🖥 Student LMS Portal",     "https://lms.kiet.edu.pk/kietlms/my/Student_Portal.php"),
         "lms":          ("🖥 Student LMS Portal",     "https://lms.kiet.edu.pk/kietlms/my/Student_Portal.php"),
         "transport":    ("🚌 Transport Services",      "https://kiet.edu.pk/services/students-transport-services/"),
         "sports":       ("⚽ Sports Activities",       "https://kiet.edu.pk/sports-activities/"),
         "alumni":       ("🤝 Alumni",                  "https://kiet.edu.pk/alumni/"),
         "job":          ("💼 Jobs at KIET",            "https://kiet.edu.pk/jobs/"),
-        # Contact & Info
         "contact":      ("📞 Departments Contact",    "https://kiet.edu.pk/departments-contact/"),
         "address":      ("🗺 Route Map",               "https://kiet.edu.pk/route-map/"),
         "location":     ("🗺 Route Map",               "https://kiet.edu.pk/route-map/"),
@@ -133,6 +123,8 @@ class OrchestratorAgent:
         self.consistency_agent = ConsistencyCheckAgent(
             self.llm_agent,
             max_retries=consistency_max_retries,
+            # LLM verify disabled — 1B CPU model cannot reliably output SUPPORTED/UNSUPPORTED.
+            # Keyword overlap (0.35 threshold) + reranker upstream provide sufficient grounding.
             enable_llm_verify=False,
             debug=debug,
         )
@@ -144,7 +136,6 @@ class OrchestratorAgent:
         self.debug = debug
 
         # Answer cache — in-memory with disk persistence via shelve
-        # Survives server restarts; thread-safe via lock
         self._answer_cache: Dict[str, tuple] = {}
         self._cache_lock = threading.Lock()
         self._cache_path = str(Path(vector_path) / "answer_cache")
@@ -153,20 +144,11 @@ class OrchestratorAgent:
         self._load_persistent_cache()
 
     # ──────────────────────────────────────────────────────────────────────────
-    # Main Entry Point
-    # ──────────────────────────────────────────────────────────────────────────
-
-
-    # ──────────────────────────────────────────────────────────────────────────
-    # Iteration 4: Answer Cache
-    # ──────────────────────────────────────────────────────────────────────────
-
-    # ──────────────────────────────────────────────────────────────────────────
     # Answer Cache — persistent (shelve) + in-memory, thread-safe
+    # FIX: these methods are now CALLED from main.py pipeline (were dead code)
     # ──────────────────────────────────────────────────────────────────────────
 
     def _load_persistent_cache(self) -> None:
-        """Load cache from disk into memory on startup."""
         try:
             with shelve.open(self._cache_path) as db:
                 now = time.time()
@@ -180,7 +162,6 @@ class OrchestratorAgent:
             logger.warning("Could not load persistent cache: %s", e)
 
     def _cache_writer_worker(self) -> None:
-        """Background worker that batches cache writes to disk."""
         while True:
             try:
                 item = self._cache_queue.get()
@@ -199,21 +180,18 @@ class OrchestratorAgent:
                 logger.debug("Persistent cache write error (non-fatal): %s", e)
 
     def _persist_cache_entry(self, key: str, result: dict, ts: float) -> None:
-        """Send a single entry to the background writer queue."""
         self._cache_queue.put((key, result, ts))
 
-    def _cache_key(self, question: str, conversation_history: str = "") -> str:
-        """SHA-256 hash of lowercased stripped question + conversation context.
-        Including history ensures different conversation contexts never share a cached answer.
+    def _cache_key(self, question: str) -> str:
         """
-        # Use only the last 200 chars of history to keep keys stable but context-sensitive
-        ctx = (conversation_history or "").strip()[-200:]
-        combined = question.lower().strip() + "\x00" + ctx
-        return hashlib.sha256(combined.encode()).hexdigest()
+        SHA-256 of lowercased enriched question only.
+        History excluded — same factual question always returns same cached answer.
+        """
+        return hashlib.sha256(question.lower().strip().encode()).hexdigest()
 
-    def _get_cached_answer(self, question: str, conversation_history: str = "") -> Optional[Dict[str, str]]:
-        """Return cached answer if it exists and hasn't expired."""
-        key = self._cache_key(question, conversation_history)
+    def get_cached_answer(self, question: str) -> Optional[Dict]:
+        """Public method — called from main.py before pipeline."""
+        key = self._cache_key(question)
         with self._cache_lock:
             entry = self._answer_cache.get(key)
         if entry is None:
@@ -224,21 +202,42 @@ class OrchestratorAgent:
                 self._answer_cache.pop(key, None)
             logger.debug("Cache expired for: '%s'", question[:40])
             return None
-        return dict(result)
+        cached = dict(result)
+        cached["from_cache"] = True
+        return cached
 
-    def _set_cached_answer(self, question: str, result: Dict[str, str], conversation_history: str = "") -> None:
-        """Store answer in memory and persist to disk. Evicts oldest if full."""
-        key = self._cache_key(question, conversation_history)
+    def set_cached_answer(self, question: str, result: Dict) -> None:
+        """Public method — called from main.py after successful answer."""
+        key = self._cache_key(question)
         ts = time.time()
+        storable = dict(result)
+        storable.pop("from_cache", None)  # don't store the cache flag
         with self._cache_lock:
-            self._answer_cache[key] = (dict(result), ts)
-            # LRU eviction
+            self._answer_cache[key] = (storable, ts)
             if len(self._answer_cache) > self._CACHE_MAX_SIZE:
                 oldest = min(self._answer_cache, key=lambda k: self._answer_cache[k][1])
                 self._answer_cache.pop(oldest, None)
-                logger.debug("Cache evicted oldest entry (size limit reached)")
-        # Send to background writer queue — never blocks the request
-        self._persist_cache_entry(key, dict(result), ts)
+        self._persist_cache_entry(key, storable, ts)
+
+    def clear_answer_cache(self) -> None:
+        """Clear in-memory, queued, and persistent (shelve) answer caches."""
+        with self._cache_lock:
+            self._answer_cache.clear()
+            while True:
+                try:
+                    self._cache_queue.get_nowait()
+                except queue.Empty:
+                    break
+            try:
+                with shelve.open(self._cache_path) as db:
+                    db.clear()
+            except Exception as e:
+                logger.warning("Could not clear persistent answer cache (non-fatal): %s", e)
+
+    def update_seed_urls(self, urls: List[str]) -> None:
+        """Safely update seed URLs on the webscraper agent."""
+        if getattr(self, "webscraper_agent", None) is not None:
+            self.webscraper_agent.seed_urls = list(urls)
 
     # ──────────────────────────────────────────────────────────────────────────
     # Retrieval Runners
@@ -351,17 +350,43 @@ class OrchestratorAgent:
 
     # ──────────────────────────────────────────────────────────────────────────
     # FAQ Storage
+    # FIX: now receives ORIGINAL question (not enriched), uses upsert to
+    #      prevent duplicate entries from concurrent requests.
     # ──────────────────────────────────────────────────────────────────────────
 
-    def _store_to_faq(self, question: str, answer: str) -> None:
+    def _store_to_faq(self, original_question: str, answer: str) -> None:
+        """
+        Store a verified answer back to the FAQ database.
+
+        Parameters
+        ----------
+        original_question : str
+            The RAW question from the user (not context-enriched).
+            Using the enriched version was a bug — it prefixes context topics
+            ("fee structure what is the admission fee?") which never match
+            future user queries.
+        answer : str
+            The final verified answer to store.
+        """
         try:
-            q = (question or "").strip()
+            q = (original_question or "").strip()
             a = (answer or "").strip()
             if not q or not a or len(q) < 5 or len(a) < 10:
                 return
 
-            existing = self.faq_agent.collection.find_one({"question": q})
-            if existing:
+            a_lower = a.lower()
+            if len(a.split()) < 20:
+                logger.debug("_store_to_faq: answer too short (%d words) — skipping", len(a.split()))
+                return
+
+            _bad_phrases = (
+                "not_found", "not available", "not mentioned", "no information",
+                "cannot find", "unable to find", "outside the scope",
+                "i don't have", "i do not have", "no context",
+                "📞 phone:", "📧 email:",  # fallback contact lines
+            )
+            if any(p in a_lower for p in _bad_phrases):
+                logger.debug("_store_to_faq: answer contains bad phrase — skipping")
                 return
 
             count = self.faq_agent.collection.count_documents({})
@@ -369,13 +394,19 @@ class OrchestratorAgent:
                 logger.warning("FAQ collection max size reached, not auto-storing")
                 return
 
-            self.faq_agent.collection.insert_one({
-                "question": q,
-                "answer": a,
-                "category": "Auto-Generated",
-            })
+            # ── Upsert: update if exists, insert if not ──────────────────────
+            # Prevents duplicates from concurrent requests processing same question
+            self.faq_agent.collection.update_one(
+                {"question": q},
+                {"$setOnInsert": {
+                    "question": q,
+                    "answer":   a,
+                    "category": "Auto-Generated",
+                }},
+                upsert=True,
+            )
             self.faq_agent.invalidate_cache()
-            logger.info("Auto-stored new FAQ: '%s'", q[:50])
+            logger.info("Auto-stored/updated FAQ: '%s'", q[:50])
         except Exception as e:
             logger.warning("Error auto-storing FAQ: %s", e)
 
@@ -415,8 +446,8 @@ class OrchestratorAgent:
             "merit", "entry test", "form", "apply online",
         ])
         if web_first:
-            logger.info("Smart routing: web-first query -> WEB before VECTOR")
-            return ["FAQ", "WEB", "VECTOR"]
+            logger.info("routing: VECTOR -> WEB")
+            return ["FAQ", "VECTOR", "WEB"]
 
         return base
 
@@ -432,8 +463,8 @@ class OrchestratorAgent:
 
     def _fallback(self) -> Dict[str, str]:
         return {
-            "source":            "None",
-            "confidence":        "none",
+            "source":            "Fallback",
+            "confidence":        "fallback",
             "confidence_label":  "❓ No Answer Found",
             "from_cache":        "false",
             "answer": (

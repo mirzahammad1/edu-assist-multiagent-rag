@@ -50,7 +50,6 @@ META_FILE = Path(settings.VECTOR_DB_FOLDER) / ".index_meta.json"
 # Thread-safe Singleton
 # =====================================
 _bot: Optional[OrchestratorAgent] = None
-_index_ready: bool = False
 _bot_lock = threading.Lock()
 
 
@@ -146,26 +145,25 @@ def docs_changed(folder: str) -> bool:
 # VectorDB Indexing
 # =====================================
 def ensure_index(bot: OrchestratorAgent) -> None:
-    global _index_ready
-
-    if _index_ready:
-        return
-
+    """
+    Index documents into FAISS if files have changed since last run.
+    docs_changed() compares file mtime/size signatures — it is the sole
+    guard. The _index_ready global flag has been removed (ISSUE-008 fix):
+    it blocked re-indexing when documents were added via the admin UI
+    after startup without a process restart.
+    """
     doc_folder = settings.DOCUMENT_FOLDER
 
     if not Path(doc_folder).exists():
         logger.info("Document folder missing — skipping indexing.")
-        _index_ready = True
         return
 
     if not bot.vector_agent:
         logger.warning("Vector agent not available — skipping indexing.")
-        _index_ready = True
         return
 
     if not (FORCE_REINDEX or docs_changed(doc_folder)):
         logger.info("Documents unchanged — skipping re-index.")
-        _index_ready = True
         return
 
     logger.info("📚 Indexing documents into FAISS...")
@@ -175,7 +173,6 @@ def ensure_index(bot: OrchestratorAgent) -> None:
     logger.info("✅ VectorDB indexed in %.2fs", elapsed)
 
     _save_meta(_docs_signature(doc_folder))
-    _index_ready = True
 
 
 # =====================================

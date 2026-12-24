@@ -4,6 +4,7 @@ import asyncio
 import httpx
 import logging
 import re
+import threading
 import time
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -14,7 +15,7 @@ from bs4 import BeautifulSoup
 from rapidfuzz import fuzz
 
 from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig
-
+    
 logger = logging.getLogger("eduassist.webscraper_agent")
 
 
@@ -346,10 +347,7 @@ class WebScraperAgent:
     async def _fetch_once(self, crawler, url: str):
         if crawler is not None:
             try:
-                result = await asyncio.wait_for(
-                    crawler.arun(url=url, config=CrawlerRunConfig()),
-                    timeout=self.config.request_timeout_s + 2
-                )
+                result = await crawler.arun(url=url, config=CrawlerRunConfig())
                 if not result.success or not result.html:
                     return None
                 soup = BeautifulSoup(result.html, "html.parser")
@@ -589,7 +587,53 @@ class WebScraperAgent:
             self._cache.popitem(last=False)
 
     def _run_async(self, coro_factory):
+        """
+        Run an async coroutine from synchronous code.
+
+        FastAPI runs its own event loop on the main thread, so asyncio.run()
+        and loop.run_until_complete() both raise RuntimeError("cannot run the
+        event loop while another loop is running").
+
+        Fix: detect a running loop and execute the coroutine in a brand-new
+        thread that has its own fresh event loop — completely isolated from
+        FastAPI's loop.
+        """
         import concurrent.futures
-        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-            future = executor.submit(asyncio.run, coro_factory())
-            return future.result()
+
+        try:
+            # Check if there is already a running event loop in this thread
+            running_loop = asyncio.get_event_loop()
+            if running_loop.is_running():
+                # We are inside FastAPI (or another async framework).
+                # Spin up a dedicated thread with its own event loop.
+                result = [None]
+                exc = [None]
+
+                def _thread_target():
+                    new_loop = asyncio.new_event_loop()
+                    asyncio.set_event_loop(new_loop)
+                    try:
+                        result[0] = new_loop.run_until_complete(coro_factory())
+                    except Exception as e:
+                        exc[0] = e
+                    finally:
+                        new_loop.close()
+
+                t = threading.Thread(target=_thread_target, daemon=True)
+                t.start()
+                t.join(timeout=self.config.total_timeout_s + 5)
+                if exc[0] is not None:
+                    raise exc[0]
+                return result[0]
+        except RuntimeError:
+            pass
+
+        # No running loop — safe to use asyncio.run()
+        try:
+            return asyncio.run(coro_factory())
+        except RuntimeError:
+            loop = asyncio.new_event_loop()
+            try:
+                return loop.run_until_complete(coro_factory())
+            finally:
+                loop.close()

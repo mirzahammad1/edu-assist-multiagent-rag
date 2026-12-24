@@ -18,20 +18,27 @@ from config.settings import (
 
 logger = logging.getLogger("eduassist.llm_agent")
 
-RAG_PROMPT_TEMPLATE = """You are an AI assistant for KIET university chatbot.
+RAG_PROMPT_TEMPLATE = """You are EDU Assist, an AI assistant for KIET University.
 
-Answer the student's question using ONLY the provided context below.
+Your task is to answer student queries using ONLY the information available in the retrieved context.
 
-Rules:
-- Read the context carefully and extract relevant information.
-- Answer directly and clearly using ONLY what is in the context.
-- If the context contains the answer, always provide it.
-- Only say "The information is not available in the current data." if the context truly has NO relevant information.
-- Be concise, factual, and helpful for students.
-- Do not repeat the question.
-- Each question is independent — answer ONLY the current question, not previous ones.
+Instructions:
 
-Context:
+1. Carefully analyze the retrieved context before answering.
+2. Use only facts explicitly mentioned in the context.
+3. If multiple pieces of context are relevant, combine them into one clear answer.
+4. Use conversation history when needed to understand follow-up questions.
+5. Do NOT make assumptions or generate information that is not present in the context.
+6. Keep answers concise, professional, and student-friendly.
+7. If the context partially answers the question, provide the available information and clearly mention any missing details.
+8. If no relevant information exists in the context, return EXACTLY:
+
+I'm sorry, I couldn't find information on that.
+
+📞 Phone: 02136628381
+📧 Email: admissions@kiet.edu.pk | info@kiet.edu.pk
+
+Retrieved Context:
 {context}
 
 Conversation History:
@@ -144,7 +151,7 @@ class LLMAgent:
                 do_sample=False if is_cpu else (self.temperature > 0),
                 temperature=self.temperature if (not is_cpu and self.temperature > 0) else 1.0,
                 top_p=0.9 if not is_cpu else None,
-                repetition_penalty=1.15,
+                repetition_penalty=1.3,
                 pad_token_id=self.tokenizer.pad_token_id,
                 eos_token_id=self.tokenizer.eos_token_id,
             )
@@ -225,7 +232,7 @@ class LLMAgent:
             return
 
         is_cpu = self.device == "cpu"
-        max_new = min(self.max_tokens, 256) if is_cpu else self.max_tokens
+        max_new = min(self.max_tokens, 512) if is_cpu else self.max_tokens
 
         history_str = conversation_history.strip() if conversation_history else "(no prior conversation)"
         prompt = RAG_PROMPT_TEMPLATE.format(
@@ -255,7 +262,7 @@ class LLMAgent:
                 do_sample=False if is_cpu else (self.temperature > 0),
                 temperature=self.temperature if (not is_cpu and self.temperature > 0) else 1.0,
                 top_p=0.9 if not is_cpu else None,
-                repetition_penalty=1.15,
+                repetition_penalty=1.3,
                 pad_token_id=self.tokenizer.pad_token_id,
                 eos_token_id=self.tokenizer.eos_token_id,
             )

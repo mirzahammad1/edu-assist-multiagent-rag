@@ -4,11 +4,11 @@ utils/db_settings.py
 Manages dynamic app settings in MongoDB, allowing Admin UI to toggle agents
 and edit smart fallbacks without code changes.
 """
-from pymongo import MongoClient
 import logging
 from typing import Dict, Any
 
-from config.settings import MONGO_URI, DB_NAME
+from config.settings import DB_NAME
+from utils.db import get_db_client
 
 logger = logging.getLogger("eduassist.settings.db")
 
@@ -24,6 +24,7 @@ DEFAULT_SETTINGS = {
         "vectordb": True,
         "consistency": True
     },
+    "llm_summarize": True,
     "smart_fallbacks": [
         {
             "keywords": ["timetable", "time table", "class schedule", "lecture schedule"],
@@ -55,6 +56,26 @@ DEFAULT_SETTINGS = {
                 "message": "Current job openings at KIET are listed on the Jobs page.",
                 "link_label": "💼 Jobs at KIET",
                 "link_url": "https://kiet.edu.pk/jobs/"
+            }
+        },
+        {
+            "keywords": ["final exam", "final exams", "exam schedule", "exam date",
+                         "when will exam", "when are exam", "midterm", "mid term",
+                         "spring exam", "fall exam", "examination schedule",
+                         "spring 2026 exam", "fall 2025 exam", "exam held"],
+            "response": {
+                "message": "Exam schedules and final exam dates are announced on the Student LMS Portal and the official KIET website. Please check there for the most current schedule.",
+                "link_label": "🖥 Student LMS Portal",
+                "link_url": "https://lms.kiet.edu.pk/kietlms/my/Student_Portal.php"
+            }
+        },
+        {
+            "keywords": ["result", "results", "my marks", "my gpa", "cgpa", "grade card",
+                         "transcript", "semester result", "final result", "check result"],
+            "response": {
+                "message": "Exam results and grades are available on the Student LMS Portal.",
+                "link_label": "🖥 Student LMS Portal",
+                "link_url": "https://lms.kiet.edu.pk/kietlms/my/Student_Portal.php"
             }
         },
         {
@@ -136,9 +157,11 @@ DEFAULT_SETTINGS = {
 
 def get_collection():
     global _client, _db, _collection
-    if _client is None:
+    if _collection is None:
         try:
-            _client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=3000)
+            _client = get_db_client()
+            if not _client:
+                return None
             _db = _client[DB_NAME]
             _collection = _db["app_settings"]
         except Exception as e:
@@ -179,15 +202,22 @@ def update_app_settings(updates: Dict[str, Any]) -> bool:
         logger.error("Failed to update settings: %s", e)
         return False
 
-# In-memory cache to avoid hitting DB on every request
+# In-memory cache with 60-second TTL — admin settings changes take effect
+# within one minute without needing a process restart (ISSUE-011 fix).
 _cached_settings = None
+_cached_settings_at: float = 0.0
+_SETTINGS_CACHE_TTL: float = 60.0  # seconds
 
 def get_cached_settings() -> Dict[str, Any]:
-    global _cached_settings
-    if _cached_settings is None:
+    global _cached_settings, _cached_settings_at
+    import time
+    now = time.time()
+    if _cached_settings is None or (now - _cached_settings_at) > _SETTINGS_CACHE_TTL:
         _cached_settings = get_app_settings()
+        _cached_settings_at = now
     return _cached_settings
 
 def invalidate_settings_cache():
-    global _cached_settings
+    global _cached_settings, _cached_settings_at
     _cached_settings = None
+    _cached_settings_at = 0.0

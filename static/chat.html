@@ -6,22 +6,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>EDU Assist — Chat</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500&family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
     rel="stylesheet" />
   <link rel="stylesheet" href="/assets/style.css" />
   <script>
     (function () {
-      const theme = localStorage.getItem('theme') || 'dark';
-      if (theme === 'light') {
-        document.documentElement.classList.add('light-theme');
-      }
+      const saved = localStorage.getItem('eduassist_theme') || 'light';
+      if (saved === 'dark') document.documentElement.classList.add('dark-theme');
     })();
   </script>
   <style>
     /* ══════════════════════
-   Chat Layout
-══════════════════════ */
+       Chat Layout — Warm Heritage Academic
+    ══════════════════════ */
     body {
       overflow: hidden;
     }
@@ -29,31 +28,32 @@
     .chat-layout {
       display: flex;
       height: 100vh;
-      padding-top: 56px;
+      padding-top: 60px;
     }
 
-    /* ── Sidebar ── */
+    /* ── Sidebar (30% Forest Anchor) ── */
     .sidebar {
-      width: 256px;
+      width: 260px;
       flex-shrink: 0;
-      background: var(--bg2);
-      border-right: 1px solid var(--border);
+      background: var(--anchor);
+      color: var(--anchor-text);
+      border-right: 1px solid var(--anchor-border);
       display: flex;
       flex-direction: column;
-      padding: 18px 12px;
+      padding: 20px 14px;
       overflow-y: auto;
     }
 
     .sidebar-label {
-      font-family: var(--font-data);
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--text3);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--anchor-muted);
       text-transform: uppercase;
-      letter-spacing: .08em;
-      padding: 0 8px;
+      letter-spacing: 0.08em;
+      padding: 0 10px;
       margin-bottom: 6px;
-      margin-top: 14px;
+      margin-top: 16px;
     }
 
     .sidebar-label:first-child {
@@ -63,75 +63,90 @@
     .sidebar-btn {
       width: 100%;
       background: transparent;
-      border: none;
+      border: 1px solid transparent;
       border-radius: var(--radius-sm);
-      padding: 9px 12px;
+      padding: 9px 11px;
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: 10px;
       font-family: var(--font-body);
-      font-size: 13px;
-      color: var(--text2);
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--anchor-muted);
       cursor: pointer;
-      transition: all .15s;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
       text-align: left;
       text-decoration: none;
     }
 
     .sidebar-btn:hover {
-      background: var(--bg3);
-      color: var(--text);
+      background: var(--anchor-hover);
+      color: var(--anchor-text);
     }
 
     .sidebar-btn.active {
-      background: var(--purpleGlow);
-      color: var(--purple);
+      background: rgba(241, 228, 220, 0.12);
+      border-color: var(--anchor-border);
+      color: var(--anchor-text);
     }
 
     .sidebar-btn .si {
-      font-size: 15px;
-      width: 20px;
-      text-align: center;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .sidebar-btn .si svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
 
     .sidebar-divider {
       height: 1px;
-      background: var(--border);
-      margin: 12px 8px;
+      background: var(--anchor-border);
+      margin: 14px 8px;
     }
 
     .hist-item {
       background: transparent;
       border: none;
       border-radius: var(--radius-sm);
-      padding: 8px 12px;
+      padding: 8px 10px;
       width: 100%;
       text-align: left;
       cursor: pointer;
-      transition: background .15s;
+      transition: background-color 0.15s ease;
     }
 
     .hist-item:hover {
-      background: var(--bg3);
+      background: var(--anchor-hover);
     }
 
     .hist-q {
       font-family: var(--font-body);
-      font-size: 12px;
-      color: var(--text2);
+      font-size: 12.5px;
+      color: var(--anchor-text);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
     .hist-time {
-      font-family: var(--font-data);
-      font-size: 11px;
-      color: var(--text3);
-      margin-top: 1px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--anchor-muted);
+      margin-top: 2px;
     }
 
-    /* ── Main ── */
+    /* ── Main Chat Canvas (60% Linen / Deep Pine) ── */
     .chat-main {
       flex: 1;
       display: flex;
@@ -141,19 +156,23 @@
     }
 
     .chat-topbar {
-      padding: 12px 24px;
+      padding: 13px 28px;
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: var(--bg);
+      background: var(--surface);
       flex-shrink: 0;
     }
 
     .topbar-title {
-      font-family: var(--font-card);
-      font-size: 15px;
+      font-family: var(--font-display);
+      font-size: 16px;
       font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
 
     .online-dot {
@@ -162,20 +181,13 @@
       height: 7px;
       border-radius: 50%;
       background: var(--green);
-      margin-right: 6px;
-      animation: onlinePulse 2.5s infinite;
     }
 
-    @keyframes onlinePulse {
-
-      0%,
-      100% {
-        opacity: 1
-      }
-
-      50% {
-        opacity: .4
-      }
+    .topbar-status {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 400;
+      color: var(--text3);
     }
 
     .topbar-actions {
@@ -187,7 +199,7 @@
     .messages {
       flex: 1;
       overflow-y: auto;
-      padding: 24px;
+      padding: 28px 32px;
       display: flex;
       flex-direction: column;
       gap: 20px;
@@ -195,28 +207,39 @@
 
     /* Welcome */
     .welcome {
+      max-width: 640px;
+      margin: auto;
       text-align: center;
-      padding: 40px 20px;
-      animation: fadeUp .4s ease;
+      padding: 36px 24px;
+      animation: fadeUp 0.35s ease;
     }
 
-    .welcome-icon {
-      font-size: 52px;
-      margin-bottom: 16px;
+    .welcome-mark {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      background: var(--anchor);
+      color: var(--anchor-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 18px;
     }
 
     .welcome-title {
-      font-family: var(--font-card);
-      font-size: 22px;
+      font-family: var(--font-display);
+      font-size: 28px;
       font-weight: 700;
-      margin-bottom: 8px;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      margin-bottom: 10px;
     }
 
     .welcome-sub {
-      font-size: 14px;
+      font-size: 14.5px;
       color: var(--text2);
       margin-bottom: 28px;
-      line-height: 1.7;
+      line-height: 1.65;
     }
 
     .welcome-chips {
@@ -227,41 +250,41 @@
     }
 
     .wchip {
-      background: var(--bg3);
+      background: var(--surface);
       border: 1px solid var(--border2);
-      border-radius: 99px;
-      padding: 8px 18px;
-      font-family: var(--font-data);
+      border-radius: var(--radius-sm);
+      padding: 9px 15px;
+      font-family: var(--font-body);
       font-size: 13px;
-      color: var(--text2);
+      font-weight: 500;
+      color: var(--text);
       cursor: pointer;
-      transition: all .2s;
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
     }
 
     .wchip:hover {
-      background: var(--purpleGlow);
-      border-color: rgba(139, 92, 246, .3);
-      color: var(--purple);
+      background: var(--anchor);
+      border-color: var(--anchor);
+      color: var(--anchor-text);
     }
 
     /* Messages */
     @keyframes fadeUp {
       from {
         opacity: 0;
-        transform: translateY(10px)
+        transform: translateY(8px);
       }
-
       to {
         opacity: 1;
-        transform: translateY(0)
+        transform: translateY(0);
       }
     }
 
     .msg {
       display: flex;
       gap: 12px;
-      max-width: 80%;
-      animation: fadeUp .3s ease;
+      max-width: 78%;
+      animation: fadeUp 0.25s ease;
     }
 
     .msg.user {
@@ -272,23 +295,25 @@
     .msg-av {
       width: 32px;
       height: 32px;
-      border-radius: 50%;
+      border-radius: 8px;
       flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 16px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
     }
 
     .msg-av.bot {
-      background: var(--purpleGlow);
-      border: 1px solid rgba(139, 92, 246, .3);
+      background: var(--anchor);
+      color: var(--anchor-text);
+      border: 1px solid var(--anchor-border);
     }
 
     .msg-av.user-av {
-      background: var(--bg4);
+      background: var(--surface-2);
       border: 1px solid var(--border2);
-      font-size: 13px;
       color: var(--text2);
     }
 
@@ -305,26 +330,27 @@
     }
 
     .msg-bubble {
-      background: var(--bg3);
-      border: 1px solid var(--border);
-      border-radius: 14px 14px 14px 4px;
-      padding: 13px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: 12px 12px 12px 4px;
+      padding: 14px 18px;
       font-size: 14px;
       line-height: 1.7;
       color: var(--text);
       word-break: break-word;
+      box-shadow: var(--shadow-sm);
     }
 
     .msg.user .msg-bubble {
-      background: var(--purple2);
-      border-color: transparent;
-      border-radius: 14px 14px 4px 14px;
-      color: #fff;
+      background: var(--anchor);
+      border-color: var(--anchor);
+      border-radius: 12px 12px 4px 12px;
+      color: var(--anchor-text);
     }
 
     .msg-time {
-      font-family: var(--font-data);
-      font-size: 11px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
       color: var(--text3);
       margin-top: 5px;
     }
@@ -337,12 +363,13 @@
     .bullet {
       display: flex;
       gap: 8px;
-      margin: 3px 0;
+      margin: 4px 0;
     }
 
     .bullet::before {
       content: "•";
-      color: var(--purple);
+      color: var(--accent);
+      font-weight: 700;
       flex-shrink: 0;
     }
 
@@ -357,11 +384,12 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      color: var(--purple);
+      color: var(--accent);
       font-size: 12px;
+      font-weight: 500;
       text-decoration: none;
-      margin-right: 10px;
-      font-family: var(--font-data);
+      margin-right: 12px;
+      font-family: var(--font-mono);
     }
 
     .msg-link:hover {
@@ -370,16 +398,18 @@
 
     /* Follow-up suggestions */
     .suggestions {
-      margin-top: 10px;
+      margin-top: 12px;
       padding-top: 10px;
       border-top: 1px solid var(--border);
     }
 
     .sugg-label {
-      font-family: var(--font-data);
-      font-size: 11px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
       color: var(--text3);
-      margin-bottom: 7px;
+      margin-bottom: 8px;
     }
 
     .sugg-row {
@@ -389,28 +419,29 @@
     }
 
     .sugg-btn {
-      background: var(--bg4);
+      background: var(--bg);
       border: 1px solid var(--border2);
-      border-radius: 99px;
-      padding: 5px 12px;
-      font-family: var(--font-data);
-      font-size: 12px;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-family: var(--font-body);
+      font-size: 12.5px;
+      font-weight: 500;
       color: var(--text2);
       cursor: pointer;
-      transition: all .15s;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
     .sugg-btn:hover {
-      background: var(--purpleGlow);
-      border-color: rgba(139, 92, 246, .3);
-      color: var(--purple);
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
     }
 
     /* Typing indicator */
     .typing-bubble {
-      background: var(--bg3);
-      border: 1px solid var(--border);
-      border-radius: 14px 14px 14px 4px;
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: 12px 12px 12px 4px;
       padding: 14px 18px;
       display: flex;
       gap: 5px;
@@ -418,41 +449,28 @@
     }
 
     .typing-dot {
-      width: 7px;
-      height: 7px;
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
       background: var(--text3);
       animation: bounce 1.4s infinite;
     }
 
-    .typing-dot:nth-child(2) {
-      animation-delay: .15s;
-    }
-
-    .typing-dot:nth-child(3) {
-      animation-delay: .30s;
-    }
+    .typing-dot:nth-child(2) { animation-delay: 0.15s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.30s; }
 
     @keyframes bounce {
-
-      0%,
-      60%,
-      100% {
-        transform: translateY(0)
-      }
-
-      30% {
-        transform: translateY(-7px)
-      }
+      0%, 60%, 100% { transform: translateY(0); }
+      30% { transform: translateY(-6px); }
     }
 
     /* Pipeline progress */
     .pipeline {
-      background: var(--bg3);
-      border: 1px solid var(--border);
-      border-radius: 14px 14px 14px 4px;
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: 12px 12px 12px 4px;
       padding: 14px 16px;
-      font-size: 13px;
+      font-size: 12.5px;
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -463,24 +481,15 @@
       display: flex;
       align-items: center;
       gap: 9px;
-      font-family: var(--font-data);
+      font-family: var(--font-mono);
     }
 
-    .p-step.done {
-      color: var(--green);
-    }
-
-    .p-step.active {
-      color: var(--purple);
-    }
-
-    .p-step.pending {
-      color: var(--text3);
-      opacity: .45;
-    }
+    .p-step.done { color: var(--green); }
+    .p-step.active { color: var(--accent); }
+    .p-step.pending { color: var(--text3); opacity: 0.5; }
 
     .p-step .p-icon {
-      font-size: 14px;
+      font-size: 13px;
       width: 18px;
       flex-shrink: 0;
     }
@@ -491,9 +500,7 @@
     }
 
     @keyframes spin {
-      to {
-        transform: rotate(360deg);
-      }
+      to { transform: rotate(360deg); }
     }
 
     /* Streaming cursor */
@@ -501,29 +508,22 @@
       display: inline-block;
       width: 2px;
       height: 14px;
-      background: var(--purple);
+      background: var(--accent);
       margin-left: 2px;
-      animation: blink .8s infinite;
+      animation: blink 0.8s infinite;
       vertical-align: text-bottom;
     }
 
     @keyframes blink {
-
-      0%,
-      100% {
-        opacity: 1
-      }
-
-      50% {
-        opacity: 0
-      }
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
     }
 
     /* ── Input area ── */
     .chat-input-area {
-      padding: 14px 24px;
+      padding: 16px 32px 18px;
       border-top: 1px solid var(--border);
-      background: var(--bg);
+      background: var(--surface);
       flex-shrink: 0;
     }
 
@@ -531,15 +531,19 @@
       display: flex;
       gap: 10px;
       align-items: flex-end;
-      background: var(--bg3);
+      background: var(--bg);
       border: 1px solid var(--border2);
       border-radius: var(--radius);
       padding: 10px 14px;
-      transition: border-color .2s;
+      transition: border-color 0.16s ease;
     }
 
     .input-row:focus-within {
-      border-color: rgba(139, 92, 246, .45);
+      border-color: var(--anchor);
+    }
+
+    html.dark-theme .input-row:focus-within {
+      border-color: var(--accent);
     }
 
     .chat-ta {
@@ -561,54 +565,56 @@
     }
 
     .send-btn {
-      background: var(--purple);
+      background: var(--accent);
+      color: #FFFFFF;
       border: none;
-      border-radius: 8px;
-      width: 34px;
-      height: 34px;
+      border-radius: var(--radius-sm);
+      width: 36px;
+      height: 36px;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
       flex-shrink: 0;
-      transition: all .15s;
-      font-size: 15px;
+      transition: background-color 0.15s ease, transform 0.15s ease;
     }
 
     .send-btn:hover {
-      background: #7c3aed;
-      transform: scale(1.05);
+      background: var(--accent-hover);
+      transform: translateY(-1px);
     }
 
     .send-btn:disabled {
-      background: var(--bg4);
+      background: var(--surface-3);
+      color: var(--text3);
       cursor: not-allowed;
       transform: none;
     }
 
     .input-hint {
-      font-family: var(--font-data);
+      font-family: var(--font-mono);
       font-size: 11px;
       color: var(--text3);
       text-align: center;
-      margin-top: 7px;
+      margin-top: 8px;
     }
 
     /* Error toast */
     .toast {
       position: fixed;
-      bottom: 90px;
+      bottom: 92px;
       left: 50%;
       transform: translateX(-50%);
-      background: var(--redBg);
-      border: 1px solid rgba(239, 68, 68, .3);
+      background: var(--surface);
+      border: 1px solid var(--red);
       color: var(--red);
       border-radius: var(--radius-sm);
       padding: 10px 20px;
-      font-family: var(--font-data);
-      font-size: 13px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
       z-index: 200;
-      animation: fadeUp .3s ease;
+      box-shadow: var(--shadow-md);
+      animation: fadeUp 0.25s ease;
     }
 
     /* Init overlay */
@@ -621,22 +627,21 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 18px;
+      gap: 16px;
     }
 
     .init-spinner {
-      width: 44px;
-      height: 44px;
+      width: 40px;
+      height: 40px;
       border-radius: 50%;
-      border: 3px solid var(--bg4);
-      border-top-color: var(--purple);
-      animation: spin 1s linear infinite;
+      border: 3px solid var(--border2);
+      border-top-color: var(--accent);
+      animation: spin 0.9s linear infinite;
     }
 
     .init-text {
-      font-family: var(--font-card);
-      font-size: 15px;
-      font-weight: 600;
+      font-family: var(--font-mono);
+      font-size: 13px;
       color: var(--text2);
     }
 
@@ -646,10 +651,14 @@
         display: none;
       }
       .chat-layout {
-        padding-top: 56px;
+        padding-top: 60px;
+      }
+      .messages, .chat-input-area {
+        padding-left: 16px;
+        padding-right: 16px;
       }
       .msg {
-        max-width: 95%;
+        max-width: 94%;
       }
     }
   </style>
@@ -659,12 +668,26 @@
 
   <!-- Nav -->
   <nav class="nav">
-    <a class="nav-logo" href="/">🤖 <span>EDU</span> Assist</a>
-    <div class="nav-links" style="display:flex;align-items:center;gap:10px;">
+    <a class="nav-logo" href="/">
+      <span class="nav-logo-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+          <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+        </svg>
+      </span>
+      <span>EDU Assist<span class="brand-dot">.</span></span>
+    </a>
+    <div class="nav-links">
       <a class="nav-link" href="/">Home</a>
       <a class="nav-link active" href="/chat">Chat</a>
-      <a class="nav-link admin-link" href="/admin">🔐 Admin</a>
-      <button class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()" aria-label="Toggle Theme">☀️</button>
+      <a class="nav-link admin-link" href="/admin">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+        Admin
+      </a>
+      <button class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()" aria-label="Toggle Theme"></button>
     </div>
   </nav>
 
@@ -680,13 +703,28 @@
     <!-- Sidebar -->
     <aside class="sidebar">
       <div class="sidebar-label">Navigation</div>
-      <a class="sidebar-btn" href="/"><span class="si">🏠</span> Home</a>
-      <a class="sidebar-btn active" href="/chat"><span class="si">💬</span> Chat</a>
-      <a class="sidebar-btn" href="/admin"><span class="si">🔐</span> Admin</a>
+      <a class="sidebar-btn" href="/">
+        <span class="si" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span>
+        Home
+      </a>
+      <a class="sidebar-btn active" href="/chat">
+        <span class="si" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+        Chat
+      </a>
+      <a class="sidebar-btn" href="/admin">
+        <span class="si" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+        Admin
+      </a>
 
       <div class="sidebar-label">Actions</div>
-      <button class="sidebar-btn" onclick="clearChat()"><span class="si">🧹</span> Clear Chat</button>
-      <button class="sidebar-btn" onclick="exportChat()"><span class="si">📤</span> Export Chat</button>
+      <button class="sidebar-btn" onclick="clearChat()">
+        <span class="si" aria-hidden="true"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>
+        Clear Chat
+      </button>
+      <button class="sidebar-btn" onclick="exportChat()">
+        <span class="si" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
+        Export Chat
+      </button>
 
       <div class="sidebar-divider"></div>
       <div class="sidebar-label">Recent</div>
@@ -698,37 +736,49 @@
 
       <div class="chat-topbar">
         <div class="topbar-title">
-          <span class="online-dot"></span>EDU Assist
-          <span style="color:var(--text3);font-weight:400;font-size:13px"> · online</span>
+          <span class="online-dot"></span>
+          <span>EDU Assist</span>
+          <span class="topbar-status">· online</span>
         </div>
         <div class="topbar-actions">
-          <button class="icon-btn" onclick="clearChat()">🧹 Clear</button>
+          <button class="icon-btn" onclick="clearChat()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+            Clear
+          </button>
         </div>
       </div>
 
       <div class="messages" id="messages">
         <div class="welcome" id="welcome">
-          <div class="welcome-icon">🎓</div>
-          <div class="welcome-title">Hi! I'm EDU Assist</div>
-          <div class="welcome-sub">Ask me anything about KIET University —<br>admissions, programs, fees, events, and
-            more.</div>
+          <div class="welcome-mark" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+              <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+            </svg>
+          </div>
+          <div class="welcome-title">How can I help you today?</div>
+          <div class="welcome-sub">Ask anything about KIET University — admissions, degree programs, fee structures, scholarships, or campus events.</div>
           <div class="welcome-chips">
-            <div class="wchip" onclick="sendQuick('What is the admission process?')">🎓 Admission Process</div>
-            <div class="wchip" onclick="sendQuick('What is the fee structure?')">💰 Fee Structure</div>
-            <div class="wchip" onclick="sendQuick('What programs does KIET offer?')">📚 Programs</div>
-            <div class="wchip" onclick="sendQuick('Is there any scholarship available?')">🏆 Scholarship</div>
-            <div class="wchip" onclick="sendQuick('Tell me about Code Jung')">📅 Code Jung</div>
-            <div class="wchip" onclick="sendQuick('How do I contact KIET?')">📞 Contact</div>
+            <button type="button" class="wchip" onclick="sendQuick('What is the admission process?')">Admission Process</button>
+            <button type="button" class="wchip" onclick="sendQuick('What is the fee structure?')">Fee Structure</button>
+            <button type="button" class="wchip" onclick="sendQuick('What programs does KIET offer?')">Programs</button>
+            <button type="button" class="wchip" onclick="sendQuick('Is there any scholarship available?')">Scholarships</button>
+            <button type="button" class="wchip" onclick="sendQuick('Tell me about Code Jung')">Code Jung</button>
+            <button type="button" class="wchip" onclick="sendQuick('How do I contact KIET?')">Contact Desk</button>
           </div>
         </div>
       </div>
 
       <div class="chat-input-area">
         <div class="input-row">
-          <textarea class="chat-ta" id="chatInput" placeholder="Ask EDU Assist..." rows="1" onkeydown="handleKey(event)"
-            oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'">
-        </textarea>
-          <button class="send-btn" id="sendBtn" onclick="sendMsg()">➤</button>
+          <textarea class="chat-ta" id="chatInput" placeholder="Ask about KIET admissions, fees, programs..." rows="1" onkeydown="handleKey(event)"
+            oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'"></textarea>
+          <button class="send-btn" id="sendBtn" onclick="sendMsg()" aria-label="Send message">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="22" y1="2" x2="11" y2="13"/>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+            </svg>
+          </button>
         </div>
         <div class="input-hint">Enter to send · Shift+Enter for new line</div>
       </div>
@@ -742,6 +792,7 @@
     const SESSION_ID = crypto.randomUUID();
     let history = [];   // [{role, content}]
     let isStreaming = false;
+    let skipFinallyReEnable = false;  // set by done handler; typewriter re-enables input itself
 
     // ══════════════════════════════════════════════
     // Init — poll /api/health until ready
@@ -827,7 +878,7 @@
       const div = document.createElement('div');
       div.className = 'msg user';
       div.innerHTML = `
-    <div class="msg-av user-av">👤</div>
+    <div class="msg-av user-av">You</div>
     <div class="msg-body">
       <div class="msg-bubble">${escHtml(text)}</div>
       <div class="msg-time">${now()}</div>
@@ -844,7 +895,7 @@
       const div = document.createElement('div');
       div.className = 'msg'; div.id = 'pipelineMsg';
       div.innerHTML = `
-    <div class="msg-av bot">🤖</div>
+    <div class="msg-av bot">EA</div>
     <div class="msg-body">
       <div class="pipeline" id="pipelineSteps">
         <div class="p-step pending" id="pstep-1"><span class="p-icon">⬜</span> Checking FAQ database...</div>
@@ -881,7 +932,7 @@
       const div = document.createElement('div');
       div.className = 'msg'; div.id = 'streamMsg';
       div.innerHTML = `
-    <div class="msg-av bot">🤖</div>
+    <div class="msg-av bot">EA</div>
     <div class="msg-body">
       <div class="msg-badges" id="streamBadges">${badges.join('')}</div>
       <div class="msg-bubble" id="streamBubble"><span class="stream-cursor"></span></div>
@@ -892,70 +943,152 @@
     }
 
     let _streamBuffer = '';
+    let _typingAbort = null;   // lets us cancel an in-progress typewriter if needed
 
+    // appendToken kept for compatibility — backend no longer sends token events
     function appendToken(token) {
       _streamBuffer += token;
-      const bubble = document.getElementById('streamBubble');
-      if (!bubble) return;
-      // Render accumulated text with bullet formatting
-      bubble.innerHTML = formatAnswer(_streamBuffer) + '<span class="stream-cursor"></span>';
-      scrollBottom();
+    }
+
+    // ══════════════════════════════════════════════
+    // Typewriter engine
+    // Types `text` into `bubble` one character at a time.
+    // Calls `onDone()` when finished so links/badges can be appended.
+    // ══════════════════════════════════════════════
+    function typewriter(bubble, text, onDone) {
+      // Split the full answer into lines so we can render bullets correctly
+      // while still typing character-by-character within each line.
+      const lines = text.split('\n').filter(l => l.trim() !== '');
+      let lineIdx = 0;
+      let charIdx = 0;
+      let aborted = false;
+
+      // Create an abort handle so a new message can cancel an ongoing animation
+      const handle = { abort: () => { aborted = true; } };
+      _typingAbort = handle;
+
+      // Build a flat sequence of {char, lineIdx} so we can step one char at a time
+      // across all lines in order, inserting line breaks automatically.
+      const seq = [];
+      lines.forEach((line, li) => {
+        [...line].forEach(ch => seq.push({ ch, li }));
+        if (li < lines.length - 1) seq.push({ ch: '\n', li });
+      });
+
+      // Accumulated per-line text so we can re-render bullets correctly
+      const lineText = new Array(lines.length).fill('');
+      let seqPos = 0;
+
+      function renderBubble() {
+        // Build HTML from what we have so far, adding the blinking cursor at the end
+        let html = '';
+        lines.forEach((origLine, li) => {
+          const typed = lineText[li];
+          if (!typed) return;
+          const isBullet = origLine.trim().startsWith('•');
+          if (isBullet) {
+            html += `<div class="bullet">${escHtml(typed.replace(/^\s*•\s*/, ''))}</div>`;
+          } else {
+            html += `<div>${escHtml(typed)}</div>`;
+          }
+        });
+        bubble.innerHTML = html + '<span class="stream-cursor"></span>';
+        scrollBottom();
+      }
+
+      function step() {
+        if (aborted) {
+          // Aborted — render the full text instantly and fire onDone
+          bubble.innerHTML = formatAnswer(text);
+          if (onDone) onDone();
+          return;
+        }
+
+        if (seqPos >= seq.length) {
+          // Finished — remove cursor, show final formatted answer
+          bubble.innerHTML = formatAnswer(text);
+          scrollBottom();
+          if (onDone) onDone();
+          return;
+        }
+
+        const { ch, li } = seq[seqPos++];
+        if (ch !== '\n') {
+          lineText[li] += ch;
+        }
+        renderBubble();
+
+        // Variable delay: spaces faster, punctuation slightly slower, normal chars medium
+        let delay = 18;
+        if (ch === ' ') delay = 8;
+        else if ('.!?,;:'.includes(ch)) delay = 55;
+        else if (ch === '\n') delay = 30;
+
+        // Tiny jitter (±4ms) for a natural feel
+        delay += Math.random() * 8 - 4;
+
+        setTimeout(step, delay);
+      }
+
+      // Kick off — small initial pause so the bubble appears before typing starts
+      setTimeout(step, 80);
+      return handle;
     }
 
     function finaliseAnswer(data) {
       const bubble = document.getElementById('streamBubble');
       if (!bubble) return;
 
-      let finalContent = data.answer || '';
+      // Always use data.answer — backend now sends the complete answer in 'done'
+      const finalContent = (data.answer && data.answer.trim()) ? data.answer.trim() : 'No answer returned.';
 
-      // ✅ FIX 1: Only set text from data.answer if NO tokens were streamed.
-      // If tokens already streamed (_streamBuffer has content), keep them —
-      // do NOT overwrite with summarized. The streamed text IS the answer.
-      if (!_streamBuffer || !_streamBuffer.trim()) {
-        // FAQ / fallback / smart fallback path — answer arrives via 'done' only
-        const fallbackAns = (data.answer && data.answer.trim()) ? data.answer.trim() : 'No answer returned.';
-        bubble.innerHTML = formatAnswer(fallbackAns);
-        finalContent = fallbackAns;
-      }
-      // else: tokens already rendered in appendToken() — leave bubble as-is
-
-      // Links
-      if (data.links && data.links.length) {
-        const linksDiv = document.createElement('div');
-        linksDiv.className = 'msg-links';
-        linksDiv.innerHTML = '🔗 <strong style="font-size:12px;color:var(--text3)">Useful Links:</strong> ' +
-          data.links.map(l => `<a class="msg-link" href="${l.url}" target="_blank">↗ ${l.label}</a>`).join('');
-        bubble.appendChild(linksDiv);
-      }
-
-      // Suggestions
-      if (data.suggestions && data.suggestions.length) {
-        const suggDiv = document.createElement('div');
-        suggDiv.className = 'suggestions';
-        suggDiv.innerHTML = `<div class="sugg-label">💡 You might also ask:</div>
-      <div class="sugg-row">${data.suggestions.map(s =>
-          `<button class="sugg-btn" onclick="sendQuick('${escAttr(s)}')">${s}</button>`
-        ).join('')}</div>`;
-        bubble.appendChild(suggDiv);
-      }
-
-      // Confidence badge
+      // Set badges immediately (before typing starts) so the user sees the source
       const badgesEl = document.getElementById('streamBadges');
       if (badgesEl && data.confidence) {
         const confBadge = {
-          high: `<span class="badge badge-verified">✅ Verified Answer</span>`,
-          medium: `<span class="badge badge-ai">🔍 AI Generated</span>`,
-          low: `<span class="badge badge-low">⚠️ Low Confidence</span>`,
+          high:     `<span class="badge badge-verified">✅ Verified Answer</span>`,
+          medium:   `<span class="badge badge-ai">🔍 AI Generated</span>`,
+          low:      `<span class="badge badge-low">⚠️ Low Confidence</span>`,
           fallback: `<span class="badge badge-low">⚠️ Fallback</span>`,
         };
         const sourceBadge = `<span class="badge badge-source">📡 ${data.source || 'Unknown'}</span>`;
         badgesEl.innerHTML = sourceBadge + (confBadge[data.confidence] || '');
       }
 
-      // Store bot answer in history
+      // Re-enable input immediately — user can type next question while answer types
+      setInputDisabled(false);
+      document.getElementById('chatInput').focus();
+
+      // Typewriter — appends links/suggestions only after typing finishes
+      typewriter(bubble, finalContent, () => {
+
+        // Links
+        if (data.links && data.links.length) {
+          const linksDiv = document.createElement('div');
+          linksDiv.className = 'msg-links';
+          linksDiv.innerHTML = '🔗 <strong style="font-size:12px;color:var(--text3)">Useful Links:</strong> ' +
+            data.links.map(l => `<a class="msg-link" href="${l.url}" target="_blank">↗ ${l.label}</a>`).join('');
+          bubble.appendChild(linksDiv);
+        }
+
+        // Suggestions
+        if (data.suggestions && data.suggestions.length) {
+          const suggDiv = document.createElement('div');
+          suggDiv.className = 'suggestions';
+          suggDiv.innerHTML = `<div class="sugg-label">💡 You might also ask:</div>
+        <div class="sugg-row">${data.suggestions.map(s =>
+            `<button class="sugg-btn" onclick="sendQuick('${escAttr(s)}')">${s}</button>`
+          ).join('')}</div>`;
+          bubble.appendChild(suggDiv);
+        }
+
+        scrollBottom();
+      });
+
+      // Store bot answer in history immediately (don't wait for typing to finish)
       history.push({ role: 'assistant', content: finalContent });
 
-      // ✅ FIX 2: Clear IDs immediately so next question gets fresh bubble
+      // Clear IDs so next question gets a fresh bubble
       _streamBuffer = '';
       const oldMsg = document.getElementById('streamMsg');
       if (oldMsg) oldMsg.removeAttribute('id');
@@ -1060,6 +1193,8 @@
                 break;
 
               case 'token':
+                // Backend no longer sends token events (answer arrives complete in done)
+                // kept for forward-compat in case streaming is re-enabled later
                 if (!botBubbleCreated) {
                   addBotBubble();
                   botBubbleCreated = true;
@@ -1069,30 +1204,16 @@
 
               case 'done':
                 if (!botBubbleCreated) {
-                  // FAQ / fallback — answer arrives all at once
                   addBotBubble();
                   botBubbleCreated = true;
                 }
-                // Remove pipeline bubble if still showing
+                // Remove pipeline bubble
                 document.getElementById('pipelineMsg')?.remove();
+                // finaliseAnswer handles input re-enable + typewriter animation
                 finaliseAnswer(data);
-                break;
-
-              case 'clear_tokens':
-                // Backend detected LLM said "not available" — wipe streamed tokens
-                // so the retry or fallback answer can render fresh
-                _streamBuffer = '';
-                const clearBubble = document.getElementById('streamBubble');
-                if (clearBubble) {
-                  clearBubble.innerHTML = '<span class="stream-cursor"></span>';
-                }
-                // Remove the bot bubble so pipeline steps show again
-                const clearMsg = document.getElementById('streamMsg');
-                if (clearMsg) clearMsg.remove();
-                botBubbleCreated = false;
-                // Re-add pipeline bubble for retry steps
-                addPipelineBubble();
-                updatePipelineStep(1, "FAQ — no match", "done");
+                // Note: setInputDisabled(false) is called inside finaliseAnswer,
+                // so we skip the finally block's re-enable for this path.
+                skipFinallyReEnable = true;
                 break;
 
               case 'error':
@@ -1109,11 +1230,15 @@
         showToast('Connection error. Please try again.');
         console.error(err);
       } finally {
-        // Small delay so finaliseAnswer renders before re-enabling input
-        setTimeout(() => {
-          setInputDisabled(false);
-          document.getElementById('chatInput').focus();
-        }, 100);
+        // If done event fired, finaliseAnswer already re-enabled input (typewriter path).
+        // Only re-enable here for error / unexpected paths.
+        if (!skipFinallyReEnable) {
+          setTimeout(() => {
+            setInputDisabled(false);
+            document.getElementById('chatInput').focus();
+          }, 100);
+        }
+        skipFinallyReEnable = false;
       }
     }
 
@@ -1136,18 +1261,25 @@
     function clearChat() {
       history = [];
       _streamBuffer = '';
+      // Cancel any running typewriter animation
+      if (_typingAbort) { _typingAbort.abort(); _typingAbort = null; }
       const m = document.getElementById('messages');
       m.innerHTML = `
     <div class="welcome" id="welcome">
-      <div class="welcome-icon">🎓</div>
-      <div class="welcome-title">Hi! I'm EDU Assist</div>
-      <div class="welcome-sub">Ask me anything about KIET University —<br>admissions, programs, fees, events, and more.</div>
+      <div class="welcome-mark" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+          <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+        </svg>
+      </div>
+      <div class="welcome-title">How can I help you today?</div>
+      <div class="welcome-sub">Ask anything about KIET University — admissions, degree programs, fee structures, scholarships, or campus events.</div>
       <div class="welcome-chips">
-        <div class="wchip" onclick="sendQuick('What is the admission process?')">🎓 Admission Process</div>
-        <div class="wchip" onclick="sendQuick('What is the fee structure?')">💰 Fee Structure</div>
-        <div class="wchip" onclick="sendQuick('What programs does KIET offer?')">📚 Programs</div>
-        <div class="wchip" onclick="sendQuick('Is there any scholarship available?')">🏆 Scholarship</div>
-        <div class="wchip" onclick="sendQuick('How do I contact KIET?')">📞 Contact</div>
+        <button type="button" class="wchip" onclick="sendQuick('What is the admission process?')">Admission Process</button>
+        <button type="button" class="wchip" onclick="sendQuick('What is the fee structure?')">Fee Structure</button>
+        <button type="button" class="wchip" onclick="sendQuick('What programs does KIET offer?')">Programs</button>
+        <button type="button" class="wchip" onclick="sendQuick('Is there any scholarship available?')">Scholarships</button>
+        <button type="button" class="wchip" onclick="sendQuick('How do I contact KIET?')">Contact Desk</button>
       </div>
     </div>`;
       document.getElementById('historyList').innerHTML = '';
@@ -1165,22 +1297,20 @@
       a.click();
     }
 
+    const ICON_MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+    const ICON_SUN  = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+
     function updateThemeButton() {
       const btn = document.getElementById('themeToggleBtn');
       if (!btn) return;
-      const isLight = document.documentElement.classList.contains('light-theme');
-      btn.textContent = isLight ? '🌙' : '☀️';
+      const isDark = document.documentElement.classList.contains('dark-theme');
+      btn.innerHTML = isDark ? ICON_SUN : ICON_MOON;
+      btn.title = isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode';
     }
 
     function toggleTheme() {
-      const isLight = document.documentElement.classList.contains('light-theme');
-      if (isLight) {
-        document.documentElement.classList.remove('light-theme');
-        localStorage.setItem('theme', 'dark');
-      } else {
-        document.documentElement.classList.add('light-theme');
-        localStorage.setItem('theme', 'light');
-      }
+      const isDark = document.documentElement.classList.toggle('dark-theme');
+      localStorage.setItem('eduassist_theme', isDark ? 'dark' : 'light');
       updateThemeButton();
     }
 

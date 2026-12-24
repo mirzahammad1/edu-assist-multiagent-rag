@@ -5,7 +5,8 @@ import re
 import json
 import logging
 import hashlib
-from dataclasses import dataclass
+import threading
+from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from rapidfuzz import fuzz
@@ -27,20 +28,25 @@ class EmbeddingConfig:
 
 @dataclass(frozen=True)
 class ChunkingConfig:
-    chunk_size: int = 1000
-    chunk_overlap: int = 160
-    separators: Tuple[str, ...] = ("\n\n", "\n", ".", " ", "")
+    # ~350-400 tokens at ~5 chars/token; large enough to preserve section context
+    chunk_size: int = 1800
+    chunk_overlap: int = 300
+    separators: Tuple[str, ...] = ("\n\n", "\n", ". ", "! ", "? ", " ", "")
 
 
 @dataclass(frozen=True)
 class RetrievalConfig:
-    k: int = 15                   # FAISS candidates to fetch
-    rerank_k: int = 8             # top candidates to rerank
-    top_chunks: int = 5           # ✅ raised from 2 → 5 for richer LLM context
-    min_chars: int = 180
-    max_distance: float = 0.90    # ✅ relaxed from 0.85 — catches more relevant chunks
-    min_keyword_score: int = 25   # ✅ lowered from 45 — short queries like "code jung" now pass
+    k: int = 20                   # FAISS candidates to fetch (increased for reranker input)
+    rerank_k: int = 5             # top candidates after cross-encoder reranking
+    top_chunks: int = 4           # final chunks passed as LLM context
+    min_chars: int = 150
+    max_distance: float = 0.90    # FAISS L2/cosine distance ceiling
+    min_keyword_score: int = 30   # lowered — reranker handles precision now
     tie_window: float = 0.05
+
+    # Cross-encoder reranker — ms-marco-MiniLM-L-6-v2 is ~80 MB, fast on CPU
+    reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    enable_reranker: bool = True
 
 
 class VectorDBAgent:
@@ -68,7 +74,64 @@ class VectorDBAgent:
             separators=list(self.chunking_cfg.separators),
         )
 
+        self._vs_lock = threading.RLock()
         self.vectorstore: Optional[FAISS] = self._load_vectorstore()
+
+        # Cross-encoder reranker — lazy loaded on first use
+        self._reranker = None
+        self._reranker_loaded = False
+
+    # ------------------ Reranker ------------------
+
+    def _load_reranker(self):
+        """Lazy-load cross-encoder reranker on first retrieval call."""
+        if self._reranker_loaded:
+            return self._reranker
+        self._reranker_loaded = True
+        if not self.retrieval_cfg.enable_reranker:
+            return None
+        try:
+            from sentence_transformers import CrossEncoder
+            self._reranker = CrossEncoder(
+                self.retrieval_cfg.reranker_model,
+                max_length=512,
+            )
+            logger.info("✅ Cross-encoder reranker loaded: %s", self.retrieval_cfg.reranker_model)
+        except Exception as e:
+            logger.warning(
+                "⚠️ Cross-encoder reranker not available (%s). "
+                "Install: pip install sentence-transformers. "
+                "Falling back to distance-only ranking.",
+                e,
+            )
+            self._reranker = None
+        return self._reranker
+
+    def _rerank(self, query: str, candidates: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """
+        Rerank candidates using cross-encoder.
+        Returns top rerank_k candidates sorted by cross-encoder score (descending).
+        Falls back to distance-only ordering if reranker unavailable.
+        """
+        reranker = self._load_reranker()
+        if reranker is None or not candidates:
+            return candidates
+
+        try:
+            pairs = [(query, c["text"]) for c in candidates]
+            scores = reranker.predict(pairs)
+            for c, s in zip(candidates, scores):
+                c["rerank_score"] = float(s)
+            candidates.sort(key=lambda x: x.get("rerank_score", 0.0), reverse=True)
+            logger.debug(
+                "Reranked %d candidates → top score=%.3f",
+                len(candidates),
+                candidates[0].get("rerank_score", 0.0),
+            )
+        except Exception as e:
+            logger.warning("Reranker predict error (non-fatal): %s", e)
+
+        return candidates[: self.retrieval_cfg.rerank_k]
 
     # ------------------ Public ------------------
 
@@ -129,11 +192,11 @@ class VectorDBAgent:
 
         from tqdm import tqdm
         batch_size = 100
-        
+
         for i in tqdm(range(0, len(texts), batch_size), desc="Embedding chunks", unit="batch"):
             batch_texts = texts[i:i + batch_size]
             batch_metas = metas[i:i + batch_size]
-            
+
             if self.vectorstore is None:
                 self.vectorstore = FAISS.from_texts(batch_texts, self.embeddings, metadatas=batch_metas)
             else:
@@ -147,13 +210,26 @@ class VectorDBAgent:
 
         logger.info("✅ Indexing complete.")
 
+    def replace_vectorstore(self, new_vs: Optional[FAISS]) -> None:
+        """Atomically replace the active FAISS vectorstore."""
+        with self._vs_lock:
+            self.vectorstore = new_vs
+
     def search(self, query: str) -> Optional[Union[str, List[str]]]:
         """
         Search the vectorstore.
-        Returns top-N chunks as a list (for LLM multi-chunk context),
-        or None if nothing found.
+
+        Pipeline:
+          1. FAISS similarity search → top k=20 candidates
+          2. Distance + keyword gating
+          3. Cross-encoder reranking → top rerank_k=5
+          4. Return top_chunks=4 as list for LLM context
+
+        Returns top-N chunks as a list, or None if nothing found.
         """
-        if not self.vectorstore:
+        with self._vs_lock:
+            vs = self.vectorstore
+        if not vs:
             return None
 
         raw_query = (query or "").strip()
@@ -163,7 +239,7 @@ class VectorDBAgent:
         embed_query = self._format_query(raw_query)
 
         try:
-            results = self.vectorstore.similarity_search_with_score(
+            results = vs.similarity_search_with_score(
                 embed_query, k=self.retrieval_cfg.k
             )
         except Exception as e:
@@ -192,18 +268,31 @@ class VectorDBAgent:
             if kw < self.retrieval_cfg.min_keyword_score:
                 continue
 
-            candidates.append({"distance": distance, "kw": kw, "text": text, "metadata": metadata})
+            candidates.append({
+                "distance": distance,
+                "kw": kw,
+                "text": text,
+                "metadata": metadata,
+                "rerank_score": 0.0,
+            })
 
         if not candidates:
             return None
 
-        # ✅ Sort: primary by distance (lower=better), secondary by kw score (higher=better)
+        # Pre-sort by distance before reranking (reranker input order doesn't matter
+        # but good practice to pass best candidates)
         candidates.sort(key=lambda x: (x["distance"], -x["kw"]))
 
-        # ✅ Apply tie-breaking on top candidates
-        candidates = self._tie_break_top(candidates)
+        # ── Cross-encoder reranking ──────────────────────────────────────────
+        # Reranker considers the full (query, passage) semantics, catching cases
+        # where FAISS distance alone would rank irrelevant chunks highly.
+        candidates = self._rerank(raw_query, candidates)
 
-        # ✅ Return top-N chunks as a list for the LLM to use as merged context
+        # ── Fallback tie-break if no reranker ───────────────────────────────
+        if len(candidates) >= 2:
+            candidates = self._tie_break_top(candidates)
+
+        # ── Build final chunk list for LLM ──────────────────────────────────
         top_chunks = []
         for c in candidates[: self.retrieval_cfg.top_chunks]:
             text = c["text"]
@@ -219,10 +308,17 @@ class VectorDBAgent:
     # ------------------ Tie-breaking ------------------
 
     def _tie_break_top(self, candidates: List[Dict]) -> List[Dict]:
-        """Swap top-2 if they're within tie_window and second has better kw score."""
+        """Swap top-2 if they're within tie_window and second has better kw or rerank score."""
         if len(candidates) < 2:
             return candidates
         best, second = candidates[0], candidates[1]
+
+        # Prefer rerank_score comparison when reranker ran
+        if self._reranker is not None:
+            # Reranker already sorted these; no swap needed
+            return candidates
+
+        # Distance-only fallback tie-break
         if (
             abs(best["distance"] - second["distance"]) <= self.retrieval_cfg.tie_window
             and second["kw"] > best["kw"]
@@ -273,11 +369,7 @@ class VectorDBAgent:
         return []
 
     def _extract_pdf(self, file_path: str) -> List[Tuple[str, Dict[str, Any]]]:
-        """
-        ✅ Uses pymupdf (fitz) instead of PyPDF2.
-        pymupdf handles complex layouts, tables, and unicode far better.
-        Install: pip install pymupdf
-        """
+        """Uses pymupdf (fitz) for best layout/unicode handling."""
         out: List[Tuple[str, Dict[str, Any]]] = []
         try:
             import fitz  # pymupdf
@@ -288,17 +380,13 @@ class VectorDBAgent:
                     out.append((text, {"source_type": "pdf", "page": i}))
             doc.close()
         except ImportError:
-            logger.warning(
-                "pymupdf not installed. Falling back to PyPDF2. "
-                "Run: pip install pymupdf"
-            )
+            logger.warning("pymupdf not installed. Falling back to PyPDF2.")
             out = self._extract_pdf_pypdf2(file_path)
         except Exception as e:
             logger.error("PDF extraction failed for %s: %s", file_path, e)
         return out
 
     def _extract_pdf_pypdf2(self, file_path: str) -> List[Tuple[str, Dict[str, Any]]]:
-        """Fallback PDF extractor using PyPDF2."""
         out: List[Tuple[str, Dict[str, Any]]] = []
         try:
             import PyPDF2
