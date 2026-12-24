@@ -1,4 +1,11 @@
+![EDU Assist Multi-Agent RAG](assets/banner.png)
+
 # 🎓 KIET EDU Assist
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-SSE%20Streaming-009688.svg)](https://fastapi.tiangolo.com/)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED.svg)](Dockerfile)
 
 <div align="center">
   <h3>Intelligent Multi-Agent AI Assistant for University Campus Environments</h3>
